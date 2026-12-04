@@ -1,3 +1,5 @@
 tests/
+prework/
 build/
+playground/
 .clang-format
