@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 project(Bookstore LANGUAGES CXX)
 
 add_executable(code
-    src/Bookstore.cpp src/DataSystem.cpp src/FileSystem.cpp
+    src/Bookstore.cpp src/Data.cpp src/File.cpp src/Type.cpp
 )
 target_include_directories(code
     PRIVATE include
