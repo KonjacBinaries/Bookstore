@@ -5,48 +5,52 @@
 #include <fstream>
 #include <iostream>
 
-namespace FileSystem {
-    namespace {
-        // 此处未描述FileSystem专用配置文件
-        constexpr const char *const FileName[] = {
-            "user_info.bin", // 用户信息（按user_id排序）
-            "user_block.bin" // 用户块（存储用于块状链表的索引）
-        }; // 与FileSystem.hpp中的FileID维持同步
-        constexpr const char *const Recycle[] = {
-            "user_info.recycle",
-            "user_block.recycle"
-        }; // 空间回收
-    }
-    
-    FileIO::FileIO() {
-        std::fstream config("config.ini", std::ios::in);
-        Data::first_run = !config;
-        if (Data::first_run) {
-            std::ofstream create_config("config.ini", std::ios::out);
-            for (std::size_t id = 0; id < file_count; ++id) {
-                create_config << "0 0\n";
-                std::ofstream create_file(FileName[id], std::ios::out);
-            }
-            config.open("config.ini", std::ios::in);
-        }
+namespace File {
+namespace {
+    // 此处未描述File专用配置文件
+    constexpr const char *const FileName[] = {
+        "user_block.bin",
+        "user_index.bin" 
+    }; // 与File.hpp中的FileID维持同步
+    constexpr const char *const Recycle[] = {
+        "user_block.recycle",
+        "user_index.recycle"
+    }; // 空间回收
+} // namespace
+
+FileIO::FileIO() {
+    std::fstream config("config.ini", std::ios::in);
+    Data::first_run = !config;
+    if (Data::first_run) {
+        std::ofstream create_config("config.ini", std::ios::out);
         for (std::size_t id = 0; id < file_count; ++id) {
-            file_stream_[id].open(FileName[id], std::ios::binary | std::ios::in | std::ios::out);
+            create_config << "1 0\n"; // index 0 用于存储表头等信息
+            std::ofstream create_file(FileName[id], std::ios::out); create_file.close();
             if (is_recycle_mode) {
-                recycle_stream_[id].open(Recycle[id], std::ios::binary | std::ios::in | std::ios::out);
+                std::ofstream create_recycle(Recycle[id], std::ios::out); create_recycle.close();
             }
-            config >> last_free_index_[id] >> recycled_index_count_[id];
         }
-        config.close();
+        config.open("config.ini", std::ios::in);
     }
-    FileIO::~FileIO() {
-        std::fstream config("config.ini", std::ios::out);
-        for (std::size_t id = 0; id < file_count; ++id) {
-            if (is_recycle_mode) {
-                recycle_stream_[id].close();
-            }
-            file_stream_[id].close();
-            config << last_free_index_[id] << ' ' << recycled_index_count_[id] << '\n';
+    for (std::size_t id = 0; id < file_count; ++id) {
+        file_stream_[id].open(FileName[id], std::ios::binary | std::ios::in | std::ios::out);
+        if (is_recycle_mode) {
+            recycle_stream_[id].open(Recycle[id], std::ios::binary | std::ios::in | std::ios::out);
         }
-        config.close();
+        config >> last_free_index_[id] >> recycled_index_count_[id];
     }
-} // namespace FileSystem
+    config.close();
+}
+FileIO::~FileIO() {
+    std::fstream config("config.ini", std::ios::out);
+    for (std::size_t id = 0; id < file_count; ++id) {
+        if (is_recycle_mode) {
+            recycle_stream_[id].close();
+        }
+        file_stream_[id].close();
+        config << last_free_index_[id] << ' ' << recycled_index_count_[id] << '\n';
+    }
+    config.close();
+}
+
+} // namespace File
