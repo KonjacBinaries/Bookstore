@@ -39,7 +39,11 @@ private:
 
     struct Unit {
         Key key_{};
-        Value value_{};
+
+        // Set模式下，Value是空类型std::monostate
+        // 为了防止这个空value_被强制对齐到 sizeof(Key)，写一个属性说明符
+        // 这样，编译器就可以把空value_叠到key_上，不再额外产生空间开销
+        [[no_unique_address]] Value value_{};
     };
     struct Block {
         Unit data_[BlockCapacity];
@@ -557,5 +561,7 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::Modify(const Key &key
 }
 
 } // namespace Storage
+
+
 
 } // namespace Data
