@@ -2,7 +2,7 @@
 #include "Data.hpp"
 #include <iostream>
 int main() {
-    Data::Storage::BlockMap<int, int, File::FileID::user_block, File::FileID::user_index, 8> bkm;
+    Data::Storage::Map<int, int, File::FileID::user_block, File::FileID::user_index, 8> bkm;
     bkm.Output();
     while (1) {
         int opc;

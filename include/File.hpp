@@ -54,7 +54,7 @@ public:
             }
             return temp;
         }
-        return last_free_index_[id]++;
+        return first_free_index_[id]++;
     }
     // 释放一个index。调用方必须保证index合法
     template <FileID file>
@@ -73,7 +73,7 @@ public:
     template <FileID file>
     void Reset() {
         std::size_t id = static_cast<std::size_t>(file);
-        last_free_index_[id] = 1;
+        first_free_index_[id] = 1;
         recycled_index_count_[id] = 0;
     }
 
@@ -86,7 +86,7 @@ private:
     static constexpr bool is_recycle_mode = true;
     std::fstream file_stream_[file_count];
     std::fstream recycle_stream_[file_count];
-    std::size_t last_free_index_[file_count]; // 最后的从未写入数据的坐标（而不是地址）
+    std::size_t first_free_index_[file_count]; // 首个可用下标（要求从未被数据写入）
     std::size_t recycled_index_count_[file_count]; // 回收的下标
 };
 

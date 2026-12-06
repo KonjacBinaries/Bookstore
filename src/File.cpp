@@ -37,7 +37,7 @@ FileIO::FileIO() {
         if (is_recycle_mode) {
             recycle_stream_[id].open(Recycle[id], std::ios::binary | std::ios::in | std::ios::out);
         }
-        config >> last_free_index_[id] >> recycled_index_count_[id];
+        config >> first_free_index_[id] >> recycled_index_count_[id];
     }
     config.close();
 }
@@ -48,7 +48,7 @@ FileIO::~FileIO() {
             recycle_stream_[id].close();
         }
         file_stream_[id].close();
-        config << last_free_index_[id] << ' ' << recycled_index_count_[id] << '\n';
+        config << first_free_index_[id] << ' ' << recycled_index_count_[id] << '\n';
     }
     config.close();
 }
