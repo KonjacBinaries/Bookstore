@@ -57,7 +57,7 @@ private:
     // 标准化 
     void Normalize();
     // 单迭代器合并（调用时，Map必须已经处于稳定状态（不存在待写回的数据））
-    void IteratorMerge(std::map<Key, Index>::iterator this_it) {
+    void IteratorMerge(typename std::map<Key, Index>::iterator this_it) {
         Index index = this_it->second;
         // 向右并块
         auto next_it = std::next(this_it);
