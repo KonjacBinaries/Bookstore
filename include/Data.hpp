@@ -203,9 +203,14 @@ protected:
     };
     struct Block {
         Unit data_[BlockCapacity];
+        Unit &operator[](std::size_t offset) {
+            return data_[offset];
+        }
+        const Unit &operator[](std::size_t offset) const {
+            return data_[offset];
+        }
     };
     struct Index {
-        Key min_key_, max_key_;
         std::size_t data_count_ = 0; // 表头的data_count_存的是Index的数量
         std::size_t block_index_ = 0; // 注意，这里的index是Index对应的Block在BlockFile中的下标
     }Head_;
@@ -243,7 +248,7 @@ private:
                 // 上面必须先刷右，再刷左。因为最终数据会写入左块，要确保左块有最高优先级。
                 max_key_to_index_.erase(max_key_to_index_.erase(this_it)); // 删除这两块
                 Merge(index, left_block, right_index, right_block);
-                this_it = max_key_to_index_.find(index.max_key_);
+                this_it = max_key_to_index_.find(left_block[index.data_count_ - 1].key_);
             }
         }
 
@@ -273,10 +278,10 @@ public:
         std::size_t cncn = 0;
         for (auto [max_key, index] : max_key_to_index_) {
             ++cncn;
-            cout << "[Key Range: " << index.min_key_ << " ~ " << index.max_key_ << ", Data Count: " << index.data_count_ << ", Block Index: " << index.block_index_ << "] : ";
+            cout << "[Data Count: " << index.data_count_ << ", Block Index: " << index.block_index_ << "] : ";
             Block dede = cache_.ReadBlock(index.block_index_);
             for (std::size_t i = 0; i < index.data_count_; ++i) {
-                cout << "(" << dede.data_[i].key_ << ", " << dede.data_[i].value_ << ")";
+                cout << "(" << dede[i].key_ << ", " << dede[i].value_ << ")";
                 if (i + 1 < index.data_count_) {
                     cout << " -> ";
                 }
@@ -289,13 +294,13 @@ public:
 
     Map() : max_key_to_index_(), cache_() {
         if (first_run) {
-            FileIO.Write<IndexFile>(0, Index{Key{}, Key{}, 0, 0});
+            FileIO.Write<IndexFile>(0, Index{0, 0});
         }
         FileIO.Read<IndexFile>(0, Head_); // 表头
         for (std::size_t index = 1; index <= Head_.data_count_; ++index) {
-            Index temp;
+            std::pair<Key, Index> temp;
             FileIO.Read<IndexFile>(index, temp);
-            max_key_to_index_.emplace(temp.max_key_, temp);
+            max_key_to_index_.emplace(temp.first, temp.second);
         }
     }
     virtual ~Map() {
@@ -303,7 +308,7 @@ public:
         std::size_t count = 0;
         for (auto &[max_key, index] : max_key_to_index_) {
             ++count;
-            FileIO.Write<IndexFile>(FileIO.Apply<IndexFile>(), index); // 按照代码写法，这样恰好是按序插入
+            FileIO.Write<IndexFile>(FileIO.Apply<IndexFile>(), std::make_pair(max_key, index)); // 按照代码写法，这样恰好是按序插入
         }
         Head_.data_count_ = count;
         FileIO.Write<IndexFile>(0, Head_);
@@ -370,20 +375,16 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Split(
     index.data_count_ = BlockCapacity >> 1;
     new_index.data_count_ = BlockCapacity - index.data_count_;
 
-    new_index.max_key_ = index.max_key_;
-    new_index.min_key_ = block.data_[index.data_count_].key_;
-    index.max_key_ = block.data_[index.data_count_ - 1].key_;
-
     new_index.block_index_ = cache_.ApplyBlock(); // 申请一个block存储
     Block &new_block = cache_.GetBlock(new_index.block_index_);
     for (std::size_t i = 0; i < new_index.data_count_; ++i) {
-        new_block.data_[i] = block.data_[index.data_count_ + i];
+        new_block[i] = block[index.data_count_ + i];
     }
     // 这里有一个小巧思，虽然没有用WriteBlock来刷new_block的优先级，
     // 但是new_block本来就是最后一个刷的，四舍五入就是调用了WriteBlock
 
-    max_key_to_index_.emplace(index.max_key_, index);
-    max_key_to_index_.emplace(new_index.max_key_, new_index);
+    max_key_to_index_.emplace(block[index.data_count_ - 1].key_, index);
+    max_key_to_index_.emplace(block[BlockCapacity - 1].key_, new_index);
 }
 
 template <typename Key, typename Value,
@@ -392,17 +393,15 @@ template <typename Key, typename Value,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Merge(Index &index, Block &block, Index &right_index, Block &right_block) {
-    // min_key_不变
-    index.max_key_ = right_index.max_key_; // 更新max_key_
     // block_index_以index的数据为准，不变
     for (std::size_t i = 0; i < right_index.data_count_; ++i) {
-        block.data_[index.data_count_ + i] = right_block.data_[i];
+        block[index.data_count_ + i] = right_block[i];
     }
     index.data_count_ += right_index.data_count_;
 
     cache_.ReleaseBlock(right_index.block_index_);
 
-    max_key_to_index_.emplace(index.max_key_, index);
+    max_key_to_index_.emplace(right_block[right_index.data_count_ - 1].key_, index);
 }
 
 template <typename Key, typename Value,
@@ -425,7 +424,7 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Normal
             Block &block = cache_.GetBlock(index.block_index_);
             max_key_to_index_.erase(it);
             Split(index, block);
-            it = std::next(max_key_to_index_.find(index.max_key_));
+            it = std::next(max_key_to_index_.find(block[index.data_count_ - 1].key_));
         } else {
             ++it;
         }
@@ -442,7 +441,7 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Normal
             Block &left_block = cache_.GetBlock(index.block_index_);
             max_key_to_index_.erase(max_key_to_index_.erase(it)); // 删除这两块
             Merge(index, left_block, right_index, right_block);
-            it = max_key_to_index_.find(index.max_key_); // 试图连续合成
+            it = max_key_to_index_.find(left_block[index.data_count_ - 1].key_); // 试图连续合成
         } else {
             ++it;
         }
@@ -456,10 +455,10 @@ template <typename Key, typename Value,
           std::size_t CacheCapacity>
 bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Insert(const Key &key, const Value &value) {
     if (max_key_to_index_.empty()) { // 不存在原始块，首次插入
-        Index temp_index{key, key, 1, cache_.ApplyBlock()};
+        Index temp_index{1, cache_.ApplyBlock()};
         Block &temp_block = cache_.GetBlock(temp_index.block_index_);
-        temp_block.data_[0] = Unit{key, value};
-        max_key_to_index_.emplace(temp_index.max_key_, temp_index);
+        temp_block[0] = Unit{key, value};
+        max_key_to_index_.emplace(temp_block[temp_index.data_count_ - 1].key_, temp_index);
         return true;
     } 
     auto it = max_key_to_index_.lower_bound(key);
@@ -469,23 +468,21 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Insert
         } // 重复插入
         Index index = it->second;
         Block &this_block = cache_.GetBlock(index.block_index_);
-        for (std::size_t i = 0; i < index.data_count_; ++i) {
-            if ((!(key < this_block.data_[i].key_)) && (!(this_block.data_[i].key_ < key))) {
-                return false;
-            } // 重复插入
+
+        Unit *first = this_block.data_;
+        Unit *last = this_block.data_ + index.data_count_;
+        Unit *pos = std::lower_bound(first, last, key, [](const Unit &a, const Key &b) {
+            return a.key_ < b;
+        });
+        if ((pos != last) && (!(key < pos->key_))) {
+            return false;
+        } // 重复插入
+        
+        // 搬运数据
+        for (Unit *cur = last; cur != pos; --cur) {
+            *cur = *(cur - 1);
         }
-        if (key < index.min_key_) {
-            index.min_key_ = key;
-        }
-        // 最开始的状态必然是key < 数据的key
-        for (std::size_t i = index.data_count_; ; --i) {
-            // 如果剩下的都比key大，或者找到了第一个比key小的，就插入
-            if ((i == 0) || (this_block.data_[i - 1].key_ < key)) {
-                this_block.data_[i] = Unit{key, value};
-                break;
-            } 
-            this_block.data_[i] = this_block.data_[i - 1];
-        }
+        *pos = Unit{key, value};
         ++index.data_count_;
         if (index.data_count_ < BlockCapacity) {
             it->second = index; // 索引未发生大变化
@@ -494,9 +491,9 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Insert
 
         // 加入以后，恰好满BlockCapacity，触发分裂
         max_key_to_index_.erase(it);
-        Key pre_max_key = index.max_key_;
+        Key pre_max_key = this_block[index.data_count_ - 1].key_;
         Split(index, this_block);
-        it = max_key_to_index_.find(index.max_key_);
+        it = max_key_to_index_.find(this_block[index.data_count_ - 1].key_);
         IteratorMerge(it);
         it = max_key_to_index_.find(pre_max_key);
         IteratorMerge(it);
@@ -511,17 +508,16 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Insert
     Index index = it->second;
     Block &this_block = cache_.GetBlock(index.block_index_);
     max_key_to_index_.erase(it);
-    this_block.data_[index.data_count_++] = Unit{key, value};
-    index.max_key_ = key;
+    this_block[index.data_count_++] = Unit{key, value};
 
     if (index.data_count_ < BlockCapacity) {
-        max_key_to_index_.emplace(index.max_key_, index); // 写回索引
+        max_key_to_index_.emplace(this_block[index.data_count_ - 1].key_, index); // 写回索引
         return true; // 插入成功
     } // 不触发分裂
     
-    Key pre_max_key = index.max_key_;
+    Key pre_max_key = this_block[index.data_count_ - 1].key_;
     Split(index, this_block);
-    it = max_key_to_index_.find(index.max_key_);
+    it = max_key_to_index_.find(this_block[index.data_count_ - 1].key_);
     IteratorMerge(it);
     it = max_key_to_index_.find(pre_max_key);
     IteratorMerge(it);
@@ -537,30 +533,25 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Erase(
     auto it = max_key_to_index_.lower_bound(key);
     if (it != max_key_to_index_.end()) {
         Index index = it->second;
-        if (key < index.min_key_) {
+        Block &this_block = cache_.GetBlock(index.block_index_);
+        if (key < this_block[0].key_) {
             return false;
         } // 不在这个块里
-        Block &this_block = cache_.GetBlock(index.block_index_);
-        bool find_this = false;
-        for (std::size_t i = 0; i < index.data_count_; ++i) {
-            if ((!(key < this_block.data_[i].key_)) && (!(this_block.data_[i].key_ < key))) { // 找到了
-                if (i == 0 && i + 1 < index.data_count_) { // 删最小值，更新最小值
-                    index.min_key_ = this_block.data_[i + 1].key_;
-                }
-                if (i + 1 ==  index.data_count_ && i >= 1) { // 删最大值，更新最大值
-                    index.max_key_ = this_block.data_[i - 1].key_;
-                }
-                find_this = true;
-                for (std::size_t j = i + 1; j < index.data_count_; ++j) {
-                    this_block.data_[j - 1] = this_block.data_[j]; // 数据前移
-                }
-                --index.data_count_; // 执行抹除
-                break;
+
+        const Unit *first = this_block.data_;
+        const Unit *last = this_block.data_ + index.data_count_;
+        const Unit *pos = std::lower_bound(first, last, key, [](const Unit &a, const Key &b) {
+            return a.key_ < b;
+        });
+        if ((pos != last) && (!(key < pos->key_))) {
+            for (std::size_t j = (pos - first) + 1; j < index.data_count_; ++j) {
+                this_block[j - 1] = this_block[j]; // 数据前移
             }
+            --index.data_count_; // 执行抹除
+        } else {
+            return false;
         }
-        if (!find_this) {
-            return false; // 没有
-        }
+
         // 已经完成了抹除
         if (index.data_count_ == 0) {
             // 不再加回空块
@@ -597,7 +588,7 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Erase(
 
         // 不并块
         max_key_to_index_.erase(it);
-        max_key_to_index_.emplace(index.max_key_, index);
+        max_key_to_index_.emplace(this_block[index.data_count_ - 1].key_, index);
         return true;
     }
     return false; // 过大了
@@ -611,34 +602,32 @@ template <typename Key, typename Value,
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Truncate(const Key &left_key, const Key &right_key) {
     // 处理删除
     for (auto it = max_key_to_index_.lower_bound(left_key); it != max_key_to_index_.end();) {
+        Index index = it->second;
+        Block old_block = cache_.ReadBlock(index.block_index_);
         // 完全不交，此时必然已经在右侧
-        if (right_key < it->second.min_key_) {
+        if (right_key < old_block[0].key_) {
             break;
         }
         // 完全被包含
-        if ((!(it->second.min_key_ < left_key)) && (!(right_key < it->second.max_key_))) {
+        if ((!(old_block[0].key_ < left_key)) && (!(right_key < old_block[index.data_count_ - 1].key_))) {
             it->second.data_count_ = 0;
             cache_.ReleaseBlock(it->second.block_index_);
             it = max_key_to_index_.erase(it);
             continue;
         }
         // 部分相交
-        Index index = it->second;
         max_key_to_index_.erase(it);
-        Block old_block = cache_.ReadBlock(index.block_index_);
         Block new_block{};
         std::size_t count = 0;
         for (std::size_t i = 0; i  < index.data_count_; ++i) {
-            if (old_block.data_[i].key_ < left_key || right_key < old_block.data_[i].key_) {
-                new_block.data_[count++] = old_block.data_[i];
+            if (old_block[i].key_ < left_key || right_key < old_block[i].key_) {
+                new_block[count++] = old_block[i];
             }
         }
         index.data_count_ = count;
-        index.min_key_ = new_block.data_[0].key_;
-        index.max_key_ = new_block.data_[count - 1].key_;
         cache_.WriteBlock(index.block_index_, new_block);
-        max_key_to_index_.emplace(index.max_key_, index);
-        it = std::next(max_key_to_index_.find(index.max_key_));
+        max_key_to_index_.emplace(new_block[index.data_count_ - 1].key_, index);
+        it = std::next(max_key_to_index_.find(new_block[index.data_count_ - 1].key_));
     }
 
     // 处理右边界块
@@ -662,15 +651,18 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Find(c
     auto it = max_key_to_index_.lower_bound(key);
     if (it != max_key_to_index_.end()) {
         Index index = it->second;
-        if (key < index.min_key_) {
+        const Block &block = cache_.GetBlock(index.block_index_);
+        if (key < block[0].key_) {
             return false;
         } // 不在这个块里
-        const Block &block = cache_.GetBlock(index.block_index_);
-        for (std::size_t i = 0; i < index.data_count_; ++i) {
-            if ((!(key < block.data_[i].key_)) && (!(block.data_[i].key_ < key))) {
-                value = block.data_[i].value_;
-                return true;
-            }
+        const Unit *first = block.data_;
+        const Unit *last = block.data_ + index.data_count_;
+        const Unit *pos = std::lower_bound(first, last, key, [](const Unit &a, const Key &b) {
+            return a.key_ < b;
+        });
+        if ((pos != last) && (!(key < pos->key_))) {
+            value = pos->value_;
+            return true;
         }
     }
     return false;
@@ -684,16 +676,16 @@ template <typename Key, typename Value,
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const Key &left_key, const Key &right_key,
                                                               void (*method)(const Key &key, const Value &value)) {
     for (auto it = max_key_to_index_.lower_bound(left_key); it != max_key_to_index_.end();) {
+        Index index = it->second;
+        const Block &block = cache_.GetBlock(index.block_index_);
         // 完全不交，此时必然已经在右侧
-        if (right_key < it->second.min_key_) {
+        if (right_key < block[0].key_) {
             break;
         }
         // 有交
-        Index index = it->second;
-        const Block &block = cache_.GetBlock(index.block_index_);
         for (std::size_t i = 0; i  < index.data_count_; ++i) {
-            if ((!(block.data_[i].key_ < left_key)) && (!(right_key < block.data_[i].key_)) ) {
-                method(block.data_[i].key_, block.data_[i].value_);
+            if ((!(block[i].key_ < left_key)) && (!(right_key < block[i].key_)) ) {
+                method(block[i].key_, block[i].value_);
             }
         }
         ++it;
@@ -711,15 +703,18 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Modify
     auto it = max_key_to_index_.lower_bound(key);
     if (it != max_key_to_index_.end()) {
         Index index = it->second;
-        if (key < index.min_key_) {
+        Block &block = cache_.GetBlock(index.block_index_);
+        if (key < block[0].key_) {
             return false;
         } // 不在这个块里
-        Block &block = cache_.GetBlock(index.block_index_);
-        for (std::size_t i = 0; i < index.data_count_; ++i) {
-            if ((!(key < block.data_[i].key_)) && (!(block.data_[i].key_ < key))) {
-                block.data_[i].value_ = value;
-                return true;
-            }
+        Unit *first = block.data_;
+        Unit *last = block.data_ + index.data_count_;
+        Unit *pos = std::lower_bound(first, last, key, [](const Unit &a, const Key &b) {
+            return a.key_ < b;
+        });
+        if ((pos != last) && (!(key < pos->key_))) {
+            pos->value_ = value;
+            return true;
         }
     }
     return false;
@@ -734,16 +729,17 @@ void Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const
                                                             void (*method)(const Key &key)) {
     using SMonoMap = Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::MonoMap;
     for (auto it = SMonoMap::max_key_to_index_.lower_bound(left_key); it != SMonoMap::max_key_to_index_.end();) {
-    // 完全不交，此时必然已经在右侧
-        if (right_key < it->second.min_key_) {
+        typename SMonoMap::Index index = it->second;
+        const typename SMonoMap::Block &block = SMonoMap::cache_.GetBlock(index.block_index_);
+        // 完全不交，此时必然已经在右侧
+        if (right_key < block[0].key_) {
             break;
         }
         // 有交
-        typename SMonoMap::Index index = it->second;
-        const typename SMonoMap::Block &block = SMonoMap::cache_.GetBlock(index.block_index_);
+        
         for (std::size_t i = 0; i  < index.data_count_; ++i) {
-            if ((!(block.data_[i].key_ < left_key)) && (!(right_key < block.data_[i].key_)) ) {
-                method(block.data_[i].key_);
+            if ((!(block[i].key_ < left_key)) && (!(right_key < block[i].key_)) ) {
+                method(block[i].key_);
             }
         }
         ++it;
