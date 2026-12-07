@@ -11,7 +11,6 @@
 #include "File.hpp"
 
 #include <map>
-#include <vector>
 #include <variant>
 
 #ifdef DEBUG
@@ -29,14 +28,9 @@ namespace Storage {
 template <typename Key, typename Value, // 键类型和值类型（Key需要重载小于号）
           File::FileID BlockFile, // 存储信息块的文件
           File::FileID IndexFile, // 存储块索引的文件
-          std::size_t BlockCapacity = 128> // 单块数据量（实际上是触发分裂的数据量），不得低于2
+          std::size_t BlockCapacity = 32> // 单块数据量（实际上是触发分裂的数据量），不得低于2
 class Map { // 块状映射
-private:
-
-    #ifdef DEBUG
-    friend int main();
-    #endif
-
+protected:
     struct Unit {
         Key key_{};
 
@@ -54,6 +48,11 @@ private:
         std::size_t block_index_ = 0; // 注意，这里的index是Index对应的Block在BlockFile中的下标
     }Head;
     std::map<Key, Index> max_key_to_index{}; // 用max_key反查索引
+private:
+
+    #ifdef DEBUG
+    friend int main();
+    #endif
     // 把恰好填满的一组index和block分开，传入的参数存储先前的数据。要求index已经被移出map。
     void Split(Index &index, Block &block);
     // 合并。要求两组数据已经从map移除，合并总大小不得达到或超过BlockCapacity。顺序是this->right
@@ -147,13 +146,16 @@ public:
 
     // 单键删除
     bool Erase(const Key &key);
+
     // 闭区间删除
-    void EraseRange(const Key &left_key, const Key &right_key);
+    void Truncate(const Key &left_key, const Key &right_key);
 
     // 单键查询
     bool Find(const Key &key, Value &value);
-    // 闭区间查询
-    std::vector<Unit> FindRange(const Key &left_key, const Key &right_key);
+
+    // 处理闭区间数据（不得在method里操作Map）
+    void Process(const Key &left_key, const Key &right_key,
+                 void (*method)(const Key &key, const Value &value));
 
     // 单键修改
     bool Modify(const Key &key, const Value &value);
@@ -163,36 +165,34 @@ public:
 template <typename Key, // 键类型（Key需要重载小于号）
           File::FileID BlockFile, // 存储信息块的文件
           File::FileID IndexFile, // 存储块索引的文件
-          std::size_t BlockCapacity = 128> // 单块数据量（实际上是触发分裂的数据量），不得低于2
+          std::size_t BlockCapacity = 256> // 单块数据量（实际上是触发分裂的数据量），不得低于2
 class Set final : private Map<Key, std::monostate, BlockFile, IndexFile, BlockCapacity> {
     using MonoMap = Map<Key, std::monostate, BlockFile, IndexFile, BlockCapacity>;
 public:
     Set() = default; // 自动构造BlockMap
     virtual ~Set() override = default; // 这样会自动清理BlockMap
+
     bool Insert(const Key &key) {
         return MonoMap::Insert(key, {});
     }
+
     bool Erase(const Key &key) {
         return MonoMap::Erase(key);
     }
-    void EraseRange(const Key &left_key, const Key &right_key) {
-        MonoMap::EraseRange(left_key, right_key);
+
+    void Truncate(const Key &left_key, const Key &right_key) {
+        MonoMap::Truncate(left_key, right_key);
     }
+
     // 单键查询
     bool Find(const Key &key) {
         std::monostate ignore{};
         return MonoMap::Find(key, ignore);
     }
-    // 闭区间查询
-    std::vector<Key> FindRange(const Key &left_key, const Key &right_key) {
-        auto res = MonoMap::FindRange(left_key, right_key);
-        std::vector<Key> result{};
-        result.reserve(res.size());
-        for (const auto &i : res) {
-            result.push_back(i.key_);
-        }
-        return result;
-    }
+
+    // 区间处理数据（不得在method里操作Set）
+    void Process(const Key &left_key, const Key &right_key,
+                 void (*method)(const Key &key));
 };
 
 
@@ -440,7 +440,7 @@ template <typename Key, typename Value,
           File::FileID BlockFile,
           File::FileID IndexFile,
           std::size_t BlockCapacity>
-void Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::EraseRange(const Key &left_key, const Key &right_key) {
+void Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::Truncate(const Key &left_key, const Key &right_key) {
     // 处理删除
     for (auto it = max_key_to_index.lower_bound(left_key); it != max_key_to_index.end();) {
         // 完全不交，此时必然已经在右侧
@@ -513,10 +513,8 @@ template <typename Key, typename Value,
           File::FileID BlockFile,
           File::FileID IndexFile,
           std::size_t BlockCapacity>
-// 当前编译器尚未进入BlockMap的类作用域，需要显示说明这是一个typename
-std::vector<typename Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::Unit>
-Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::FindRange(const Key &left_key, const Key &right_key) {
-    std::vector<Unit> result{};
+void Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::Process(const Key &left_key, const Key &right_key,
+                                                              void (*method)(const Key &key, const Value &value)) {
     for (auto it = max_key_to_index.lower_bound(left_key); it != max_key_to_index.end();) {
         // 完全不交，此时必然已经在右侧
         if (right_key < it->second.min_key_) {
@@ -527,12 +525,12 @@ Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::FindRange(const Key &left_
         FileIO.Read<BlockFile>(index.block_index_, TempR);
         for (std::size_t i = 0; i  < index.data_count_; ++i) {
             if ((!(TempR.data_[i].key_ < left_key)) && (!(right_key < TempR.data_[i].key_)) ) {
-                result.push_back(TempR.data_[i]);
+                method(TempR.data_[i].key_, TempR.data_[i].value_);
             }
         }
         ++it;
     }
-    return result;
+    return;
 }
 
 
@@ -558,6 +556,30 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity>::Modify(const Key &key
         }
     }
     return false;
+}
+
+template <typename Key,
+          File::FileID BlockFile,
+          File::FileID IndexFile,
+          std::size_t BlockCapacity>
+void Set<Key, BlockFile, IndexFile, BlockCapacity>::Process(const Key &left_key, const Key &right_key,
+                                                            void (*method)(const Key &key)) {
+    using MonoMap = Map<Key, std::monostate, BlockFile, IndexFile, BlockCapacity>;
+    for (auto it = MonoMap::max_key_to_index.lower_bound(left_key); it != MonoMap::max_key_to_index.end();) {
+    // 完全不交，此时必然已经在右侧
+        if (right_key < it->second.min_key_) {
+            break;
+        }
+        // 有交
+        typename MonoMap::Index index = it->second;
+        FileIO.Read<BlockFile>(index.block_index_, MonoMap::TempR);
+        for (std::size_t i = 0; i  < index.data_count_; ++i) {
+            if ((!(MonoMap::TempR.data_[i].key_ < left_key)) && (!(right_key < MonoMap::TempR.data_[i].key_)) ) {
+                method(MonoMap::TempR.data_[i].key_);
+            }
+        }
+        ++it;
+    }
 }
 
 } // namespace Storage
