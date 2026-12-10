@@ -1,10 +1,4 @@
 #pragma once
-/**
- * Data.hpp
- * 负责管理用户和图书数据
- * User:
- *  职责在于管理一切用户数据，包括查找、增删，也要维护登录栈
- */
 
 #define DEBUG // 调试开关，记得关掉
 
@@ -15,7 +9,6 @@
 #include <stack>
 #include <utility>
 #include <cstddef>
-
 #include <algorithm>
 
 #ifdef DEBUG
@@ -23,20 +16,21 @@
 using std::cout;
 #endif
 
-namespace Data {
-
-extern bool first_run;
-extern File::FileIO FileIO;
-
-namespace Storage {
+namespace Structure {
 
 constexpr std::size_t DefaultBlockCapacity = 128;
 constexpr std::size_t DefaultCacheCapacity = 32;
 
 // 缓存池
-template <typename Block, File::FileID BlockFile, std::size_t CacheCapacity = DefaultCacheCapacity>
-class Cache {
+template <typename Block, File::FileConfig::FileID BlockFile, std::size_t CacheCapacity = DefaultCacheCapacity>
+class Cache final {
 private:
+
+#ifdef DEBUG
+public:
+#endif
+
+    [[no_unique_address]] File::FileIO FileIO_;
     Block cache_slot_[CacheCapacity]{}; // 缓存池
     std::size_t least_free_priority_ = 0;
     std::stack<std::size_t> free_slot_index_; // 缓存池中空闲槽位的下标
@@ -69,7 +63,7 @@ private:
             
             // 释放缓存
             if (write_mark_[slot_index]) {
-                FileIO.Write<BlockFile>(block_index, cache_slot_[slot_index]);
+                FileIO_.Write<BlockFile>(block_index, cache_slot_[slot_index]);
             }
             free_slot_index_.push(slot_index);
             write_mark_[slot_index] = false;
@@ -82,7 +76,7 @@ private:
 
         // 加载缓存
         if (read_disk) {
-            FileIO.Read<BlockFile>(block_index, cache_slot_[slot_index]);
+            FileIO_.Read<BlockFile>(block_index, cache_slot_[slot_index]);
         }
 
         write_mark_[slot_index] = write_disk;
@@ -100,7 +94,8 @@ private:
         block_index_TO_priority_.Insert(block_index, least_free_priority_++);
     }
 public:
-    Cache() : least_free_priority_(0),
+    Cache() : FileIO_(),
+              least_free_priority_(0),
               free_slot_index_(),
               block_index_TO_slot_index(),
               block_index_TO_priority_() {
@@ -113,7 +108,7 @@ public:
         // 释放缓存
         for (auto &[block_index, slot_index] : block_index_TO_slot_index) {
             if (write_mark_[slot_index]) {
-                FileIO.Write<BlockFile>(block_index, cache_slot_[slot_index]);
+                FileIO_.Write<BlockFile>(block_index, cache_slot_[slot_index]);
             }
         }
     }
@@ -149,7 +144,7 @@ public:
 
     // 申请一个Block，并以block作为初值
     std::size_t ApplyBlock(const Block &block) {
-        std::size_t block_index = FileIO.Apply<BlockFile>();
+        std::size_t block_index = FileIO_.Apply<BlockFile>();
         InsertToCache(block_index, false, true) = block; // 新Block必然不在cache里，直接insert
         return block_index;
     }
@@ -158,7 +153,7 @@ public:
     void ReleaseBlock(std::size_t block_index) {
         auto block_it = block_index_TO_slot_index.find(block_index);
         if (block_it == block_index_TO_slot_index.end()) {
-            FileIO.Release<BlockFile>(block_index);
+            FileIO_.Release<BlockFile>(block_index);
             return; // 不在cache中。不需要额外处理
         }
         std::size_t slot_index = block_it->second;
@@ -172,14 +167,19 @@ public:
         }
         block_index_TO_priority_.left_TO_right_.erase(index_it);
         block_index_TO_priority_.right_TO_left_.erase(priority);
-        FileIO.Release<BlockFile>(block_index);
+        FileIO_.Release<BlockFile>(block_index);
     }
 };
 
-template <typename Value, File::FileID ValueFile,
+template <typename Value, File::FileConfig::FileID ValueFile,
           std::size_t CacheCapacity = DefaultCacheCapacity> // 缓存块数不得低于4
-class Array { // 数组。用数组记录user、book的正文信息，Map和Set只维护记录编号即可
+class Array final { // 数组。用数组记录user、book的正文信息，Map和Set只维护记录编号即可
 private:
+
+#ifdef DEBUG
+public:
+#endif
+
     Cache<Value, ValueFile, CacheCapacity> cache_;
 public:
     Array() : cache_() {};
@@ -203,8 +203,8 @@ public:
 };
 
 template <typename Key, typename Value, // 键类型和值类型（Key需要重载小于号）
-          File::FileID BlockFile, // 存储信息块的文件
-          File::FileID IndexFile, // 存储块索引的文件
+          File::FileConfig::FileID BlockFile, // 存储信息块的文件
+          File::FileConfig::FileID IndexFile, // 存储块索引的文件
           std::size_t BlockCapacity = DefaultBlockCapacity, // 单块数据量（实际上是触发分裂的数据量），不得低于2
           std::size_t CacheCapacity = DefaultCacheCapacity> // 缓存块数，不得低于4
 class Map { // 块状映射
@@ -231,7 +231,9 @@ protected:
     struct Index {
         std::size_t data_count_ = 0; // 表头的data_count_存的是Index的数量
         std::size_t block_index_ = 0; // 注意，这里的index是Index对应的Block在BlockFile中的下标
-    }Head_;
+    };
+    std::size_t index_count_; // 可以利用index_count_比Key + Index小的特性，安全地把index_count_和Key + Index存入同一文件
+    [[no_unique_address]] File::FileIO FileIO_;
     std::map<Key, Index> max_key_to_index_; // 用max_key反查索引
     Cache<Block, BlockFile, CacheCapacity> cache_;
     
@@ -239,9 +241,10 @@ protected:
     const double scale_factor_ = 0.85; // 防止分块、并块震荡
 private:
 
-    #ifdef DEBUG
-    friend int main();
-    #endif
+#ifdef DEBUG
+public:
+#endif
+
     // 把恰好填满的一组index和block分开，传入的参数存储先前的数据。要求index已经被移出map。
     // 额外要求，block必须是对文件里的块的引用！！！
     // Split不会改动block，但是会申请一个新的Block
@@ -310,26 +313,26 @@ public:
     }
     #endif
 
-    Map() : max_key_to_index_(), cache_() {
-        if (first_run) {
-            FileIO.Write<IndexFile>(0, Index{0, 0});
+    Map() : FileIO_(), max_key_to_index_(), cache_() {
+        if (FileIO_.isFirstRun()) {
+            FileIO_.Write<IndexFile>(0, Index{0, 0});
         }
-        FileIO.Read<IndexFile>(0, Head_); // 表头
-        for (std::size_t index = 1; index <= Head_.data_count_; ++index) {
+        FileIO_.Read<IndexFile>(0, index_count_); // 表头
+        for (std::size_t index = 1; index <= index_count_; ++index) {
             std::pair<Key, Index> temp;
-            FileIO.Read<IndexFile>(index, temp);
+            FileIO_.Read<IndexFile>(index, temp);
             max_key_to_index_.emplace(temp.first, temp.second);
         }
     }
     virtual ~Map() {
-        FileIO.Reset<IndexFile>(); // 重置空闲指针状态
+        FileIO_.Reset<IndexFile>(); // 重置空闲指针状态
         std::size_t count = 0;
         for (auto &[max_key, index] : max_key_to_index_) {
             ++count;
-            FileIO.Write<IndexFile>(FileIO.Apply<IndexFile>(), std::make_pair(max_key, index)); // 按照代码写法，这样恰好是按序插入
+            FileIO_.Write<IndexFile>(FileIO_.Apply<IndexFile>(), std::make_pair(max_key, index)); // 按照代码写法，这样恰好是按序插入
         }
-        Head_.data_count_ = count;
-        FileIO.Write<IndexFile>(0, Head_);
+        index_count_ = count;
+        FileIO_.Write<IndexFile>(0, index_count_);
         // cache_ 会自动析构
     }
     // 单键插入
@@ -349,8 +352,8 @@ public:
 
 // 可以选择不填值类型，相当于没有值类型，这就变成了set
 template <typename Key, // 键类型（Key需要重载小于号）
-          File::FileID BlockFile, // 存储信息块的文件
-          File::FileID IndexFile, // 存储块索引的文件
+          File::FileConfig::FileID BlockFile, // 存储信息块的文件
+          File::FileConfig::FileID IndexFile, // 存储块索引的文件
           std::size_t BlockCapacity = DefaultBlockCapacity, // 单块数据量（实际上是触发分裂的数据量），不得低于2
           std::size_t CacheCapacity = DefaultCacheCapacity> // 缓存块数，不得低于4
 class Set final : private Map<Key, std::monostate, BlockFile, IndexFile, BlockCapacity, CacheCapacity> {
@@ -382,10 +385,72 @@ public:
                  void (*method)(const Key &key));
 };
 
+template <std::size_t MaxLength>
+class String {
+    static_assert(MaxLength < 255);
+public:
+    String() : length_(0) {}
+    // 调用方要保证不超额
+    String(const std::string &string) noexcept {
+        length_ = string.size();
+        for (std::size_t i = 0; i < length_; ++i) {
+            data_[i] = string[i];
+        }
+    }
+
+    String(const String &other) = default;
+    String &operator=(const String &other) = default;
+
+    std::strong_ordering operator<=>(const String &other) const {
+        std::size_t len = std::min(length_, other.length_);
+        for (std::size_t i = 0; i < len; ++i) {
+            if (data_[i] != other.data_[i]) {
+                return data_[i] <=> other.data_[i];
+            }
+        }
+        return length_ <=> other.length_;
+    }
+    // 写了==以后，编译器就会自动生成!=
+    bool operator==(const String &other) const {
+        if (length_ != other.length_) {
+            return false;
+        }
+        for (std::size_t i = 0; i < length_; ++i) {
+            if (data_[i] != other.data_[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    friend std::ostream &operator<<(std::ostream &ostr, const String &string) {
+        for (std::size_t i = 0; i < string.length_; ++i) {
+            ostr << string.data_[i];
+        }
+        return ostr;
+    }
+    friend std::istream &operator>>(std::istream &istr, String &string) {
+        std::string temp;
+        istr >> temp;
+        string.length_ = temp.size();
+        for (std::size_t i = 0; i < string.length_; ++i) {
+            string.data_[i] = temp[i];
+        }
+        return istr;
+    }
+private:
+
+#ifdef DEBUG
+public:
+#endif
+
+    unsigned char length_;
+    char data_[MaxLength]{};
+};
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Split(Index &index, Block &block) {
@@ -405,8 +470,8 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Split(
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Merge(Index &index, Block &block, Index &right_index, Block &right_block) {
@@ -422,8 +487,8 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Merge(
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Normalize() {
@@ -466,8 +531,8 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Normal
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Insert(const Key &key, const Value &value) {
@@ -542,8 +607,8 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Insert
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Erase(const Key &key) {
@@ -614,8 +679,8 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Erase(
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Truncate(const Key &left_key, const Key &right_key) {
@@ -662,8 +727,8 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Trunca
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Find(const Key &key, Value &value) {
@@ -689,8 +754,8 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Find(c
 }
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const Key &left_key, const Key &right_key,
@@ -718,8 +783,8 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Proces
 
 
 template <typename Key, typename Value,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Modify(const Key &key, const Value &value) {
@@ -744,8 +809,8 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Modify
 }
 
 template <typename Key,
-          File::FileID BlockFile,
-          File::FileID IndexFile,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const Key &left_key, const Key &right_key,
@@ -773,7 +838,3 @@ void Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const
 }
 
 } // namespace Storage
-
-
-
-} // namespace Data
