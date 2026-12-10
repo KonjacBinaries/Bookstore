@@ -6,6 +6,7 @@
 
 #include <map>
 #include <variant>
+#include <vector>
 #include <stack>
 #include <utility>
 #include <cstddef>
@@ -148,6 +149,11 @@ public:
         InsertToCache(block_index, false, true) = block; // 新Block必然不在cache里，直接insert
         return block_index;
     }
+    std::size_t ApplyBlock() {
+        std::size_t block_index = FileIO_.Apply<BlockFile>();
+        InsertToCache(block_index, false, true) = Block{}; // 新Block必然不在cache里，直接insert
+        return block_index;
+    }
 
     // 释放文件中的Block，需要确保block_index存在
     void ReleaseBlock(std::size_t block_index) {
@@ -171,34 +177,121 @@ public:
     }
 };
 
-template <typename Value, File::FileConfig::FileID ValueFile,
+template <typename Value,
+          File::FileConfig::FileID BlockFile, // 存储信息块的文件
+          File::FileConfig::FileID IndexFile, // 存储块索引的文件
+          std::size_t BlockCapacity = DefaultBlockCapacity,
           std::size_t CacheCapacity = DefaultCacheCapacity> // 缓存块数不得低于4
-class Array final { // 数组。用数组记录user、book的正文信息，Map和Set只维护记录编号即可
+class Array final { // 块状数组
 private:
 
 #ifdef DEBUG
 public:
 #endif
 
-    Cache<Value, ValueFile, CacheCapacity> cache_;
+    File::FileIO FileIO_;
+
+    std::size_t total_data_count_ = 0; // 需要在运行时维护，最后析构时也会进行一次维护
+
+    struct Block {
+        Value data_[BlockCapacity];
+        Value &operator[](std::size_t offset) {
+            return data_[offset];
+        }
+        const Value &operator[](std::size_t offset) const {
+            return data_[offset];
+        }
+    };
+    std::size_t block_count_ = 0; // 临时数据，不在运行时维护
+    struct Index {
+        std::size_t cache_slot_;
+        std::size_t data_count_;
+    };
+    std::vector<Index> block_index_;
+
+    Cache<Block, BlockFile, CacheCapacity> cache_;
+
 public:
-    Array() : cache_() {};
-    ~Array() = default;
+    Array() : FileIO_(), block_index_(), cache_() {
+        if (FileIO_.isFirstRun()) { // 清空
+            FileIO_.Write<IndexFile>(0, Index{0, 0});
+        }
+        // 利用FileIO的性质，复用Index(0)的空间
+        FileIO_.Read<IndexFile>(0, total_data_count_);
+        FileIO_.Read<IndexFile>(1, block_count_);
+        block_index_.resize(block_count_);
+        for (std::size_t i = 0; i < block_count_; ++i) {
+            FileIO_.Read<IndexFile>(i + 1, block_index_[i]);
+        }
+    }
+    ~Array() {
+        FileIO_.Reset<IndexFile>();
+        total_data_count_ = 0;
+        block_count_ = block_index_.size();
+        for (std::size_t i = 0; i < block_count_; ++i) {
+            FileIO_.Write<IndexFile>(FileIO_.Apply<IndexFile>(), block_index_[i]);
+            total_data_count_ += block_index_[i].data_count_;
+        }
+        FileIO_.Write<IndexFile>(1, block_count_);
+        FileIO_.Write<IndexFile>(0, total_data_count_);
+    }
+
+    // 总数据量
+    std::size_t Size() const {
+        return total_data_count_;
+    }
+
+    // 是否为空
+    bool Empty() const {
+        return total_data_count_ == 0;
+    }
+
     // 向Array中插入新数据
-    std::size_t Insert(const Value &value) {
-        return cache_.ApplyBlock(value);
+    void Insert(const Value &value) {
+        if (block_index_.empty() || block_index_.back().data_count_ == BlockCapacity) {
+            block_index_.push_back({cache_.ApplyBlock(), 0});
+        }
+        ++total_data_count_;
+        cache_.GetBlock(block_index_.back().cache_slot_, true, true)[block_index_.back().data_count_++] = value;
+        return;
     }
-    // 从指定Array获取只读引用（谨防悬空引用）
+
+    // 弹出Array末尾的数据（不负责检查是否为空）
+    void Pop() {
+        --total_data_count_;
+        --block_index_.back().data_count_;
+        if (block_index_.back().data_count_ == 0) {
+            cache_.ReleaseBlock(block_index_.back().cache_slot_);
+            block_index_.pop_back();
+        }
+    }
+
+    // 从指定Array获取只读引用（谨防悬空引用）（不负责检查下标）
     const Value &Read(const std::size_t index) {
-        return cache_.ReadBlock(index);
+        return cache_.ReadBlock(block_index_[index / BlockCapacity].cache_slot_)[index % BlockCapacity];
     }
-    // 获得Array中指定index的读写引用
+
+    // 向index写入数据
+    void Write(const std::size_t index, const Value &value) {
+        cache_.GetBlock(block_index_[index / BlockCapacity].cache_slot_, true, true)[index % BlockCapacity] = value;
+    }
+
+    // 获得Array中指定index的读写引用（不负责检查下标）
     Value &Get(const std::size_t index) {
-        return cache_.GetBlock(index, true, true);
+        return cache_.GetBlock(block_index_[index / BlockCapacity].cache_slot_, true, true)[index % BlockCapacity];
     }
-    // 获得Array中指定index的读写引用
-    Value &operator[](const std::size_t index) {
-        return cache_.GetBlock(index, true, true);
+
+    // 处理闭区间数据（不负责检查下标）
+    void Process(const std::size_t &left, const std::size_t &right,
+                 void (*method)(const Value &value)) {
+        for (std::size_t block = (left / BlockCapacity); block <= (right / BlockCapacity); ++block) {
+            std::size_t block_l = block * BlockCapacity;
+            std::size_t block_r = block_l + block_index_[block].data_count_ - 1;
+            const Block &this_block = cache_.GetBlock(block_index_[block].cache_slot_, true, false);
+            for (std::size_t i = std::max(block_l, left) - block_l; i <= std::min(block_r, right) - block_l; ++i) {
+                method(this_block[i]);
+            }
+        }
     }
 };
 
@@ -232,7 +325,7 @@ protected:
         std::size_t data_count_ = 0; // 表头的data_count_存的是Index的数量
         std::size_t block_index_ = 0; // 注意，这里的index是Index对应的Block在BlockFile中的下标
     };
-    std::size_t index_count_; // 可以利用index_count_比Key + Index小的特性，安全地把index_count_和Key + Index存入同一文件
+    std::size_t index_count_ = 0; // 可以利用index_count_比Key + Index小的特性，安全地把index_count_和Key + Index存入同一文件
     [[no_unique_address]] File::FileIO FileIO_;
     std::map<Key, Index> max_key_to_index_; // 用max_key反查索引
     Cache<Block, BlockFile, CacheCapacity> cache_;
@@ -343,6 +436,7 @@ public:
     void Truncate(const Key &left_key, const Key &right_key);
     // 单键查询
     bool Find(const Key &key, Value &value);
+    bool Find(const Key &key); // 不要返回值
     // 处理闭区间数据（不得在method里操作Map）
     void Process(const Key &left_key, const Key &right_key,
                  void (*method)(const Key &key, const Value &value));
@@ -376,8 +470,7 @@ public:
 
     // 单键查询
     bool Find(const Key &key) {
-        std::monostate ignore{};
-        return MonoMap::Find(key, ignore);
+        return MonoMap::Find(key);
     }
 
     // 区间处理数据（不得在method里操作Set）
@@ -747,6 +840,32 @@ bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Find(c
 
         if ((pos != last) && (!(key < pos->key_))) {
             value = pos->value_;
+            return true;
+        }
+    }
+    return false;
+}
+
+template <typename Key, typename Value,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
+          std::size_t BlockCapacity,
+          std::size_t CacheCapacity>
+bool Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Find(const Key &key) {
+    auto it = max_key_to_index_.lower_bound(key);
+    if (it != max_key_to_index_.end()) {
+        Index index = it->second;
+        const Block &block = cache_.ReadBlock(index.block_index_);
+        if (key < block[0].key_) {
+            return false;
+        } // 不在这个块里
+        const Unit *first = block.data_;
+        const Unit *last = block.data_ + index.data_count_;
+        const Unit *pos = std::lower_bound(first, last, key, [](const Unit &a, const Key &b) {
+            return a.key_ < b;
+        });
+
+        if ((pos != last) && (!(key < pos->key_))) {
             return true;
         }
     }

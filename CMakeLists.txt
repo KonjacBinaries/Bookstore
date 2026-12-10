@@ -15,6 +15,7 @@ add_executable(code
     src/Shell.cpp
     src/Structure.cpp
     src/User.cpp
+    src/Log.cpp
 )
 target_include_directories(code PRIVATE include)
 set_target_properties(code PROPERTIES

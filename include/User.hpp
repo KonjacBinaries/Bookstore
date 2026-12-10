@@ -2,7 +2,7 @@
 
 #include "Structure.hpp"
 #include "Book.hpp"
-#include "Structure.hpp"
+#include "Log.hpp"
 
 namespace Kernel {
     class Kernel;
@@ -45,12 +45,12 @@ public:
         Privilege privilege_ = Privilege::Guest;
 
         UserInfo() = default;
-        UserInfo(const UserID &user_id, const Password &password, const Username &username, const Privilege &privilege) : 
+        UserInfo(const UserID &user_id, const Password &password, const Username &username, Privilege privilege) : 
             user_id_(user_id), password_(password), username_(username), privilege_(privilege) {}
         
         UserInfo(const UserInfo &other) = default;
         UserInfo &operator=(const UserInfo &other) = default;
-    }current_user_;
+    };
 
     [[no_unique_address]] File::FileIO FileIO_;
     Structure::Map<UserID, UserInfo,
@@ -60,7 +60,7 @@ public:
                  Structure::DefaultCacheCapacity> user_;
 
 public:
-    User() : current_user_(), user_() {
+    User() : user_() {
         if (FileIO_.isFirstRun()) {
             user_.Insert(UserID("root"), UserInfo(
                 UserID("root"), Password("sjtu"), Username(""), Privilege::Manager
@@ -69,6 +69,9 @@ public:
     }
     ~User() = default;
 
+    void AddUser(const UserID &user_id, const Password &password, const Username &username, Privilege privilege) {
+        
+    }
 };
 
 }
