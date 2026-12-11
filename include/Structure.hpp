@@ -1,6 +1,6 @@
 #pragma once
 
-#define DEBUG // 调试开关，记得关掉
+// #define DEBUG // 调试开关，记得关掉
 
 #include "File.hpp"
 
@@ -283,13 +283,13 @@ public:
 
     // 处理闭区间数据（不负责检查下标）
     void Process(const std::size_t &left, const std::size_t &right,
-                 void (*method)(const Value &value)) {
+                 void (*method)(const Value &value, void *arglist), void *arglist = nullptr) {
         for (std::size_t block = (left / BlockCapacity); block <= (right / BlockCapacity); ++block) {
             std::size_t block_l = block * BlockCapacity;
             std::size_t block_r = block_l + block_index_[block].data_count_ - 1;
             const Block &this_block = cache_.GetBlock(block_index_[block].cache_slot_, true, false);
             for (std::size_t i = std::max(block_l, left) - block_l; i <= std::min(block_r, right) - block_l; ++i) {
-                method(this_block[i]);
+                method(this_block[i], arglist);
             }
         }
     }
@@ -381,6 +381,10 @@ public:
 
         // 由于Map本身已处于稳定状态，这里不需要额外处理
     };
+    struct Pair {
+        Key key_;
+        Index index_;
+    };
 public:
 
     #ifdef DEBUG
@@ -412,9 +416,9 @@ public:
         }
         FileIO_.Read<IndexFile>(0, index_count_); // 表头
         for (std::size_t index = 1; index <= index_count_; ++index) {
-            std::pair<Key, Index> temp;
+            Pair temp;
             FileIO_.Read<IndexFile>(index, temp);
-            max_key_to_index_.emplace(temp.first, temp.second);
+            max_key_to_index_.emplace(temp.key_, temp.index_);
         }
     }
     virtual ~Map() {
@@ -422,7 +426,7 @@ public:
         std::size_t count = 0;
         for (auto &[max_key, index] : max_key_to_index_) {
             ++count;
-            FileIO_.Write<IndexFile>(FileIO_.Apply<IndexFile>(), std::make_pair(max_key, index)); // 按照代码写法，这样恰好是按序插入
+            FileIO_.Write<IndexFile>(FileIO_.Apply<IndexFile>(), Pair{max_key, index}); // 按照代码写法，这样恰好是按序插入
         }
         index_count_ = count;
         FileIO_.Write<IndexFile>(0, index_count_);
@@ -437,9 +441,12 @@ public:
     // 单键查询
     bool Find(const Key &key, Value &value);
     bool Find(const Key &key); // 不要返回值
+    // 单键获取只读引用（必须存在，否则错误）
+    const Value &Get(const Key &key);
     // 处理闭区间数据（不得在method里操作Map）
     void Process(const Key &left_key, const Key &right_key,
-                 void (*method)(const Key &key, const Value &value));
+                 void (*method)(const Key &key, const Value &value, void *arglist), void *arglist = nullptr);
+    void Process(void (*method)(const Key &key, const Value &value, void *arglist), void *arglist = nullptr);
     // 单键修改
     bool Modify(const Key &key, const Value &value);
 };
@@ -475,7 +482,7 @@ public:
 
     // 区间处理数据（不得在method里操作Set）
     void Process(const Key &left_key, const Key &right_key,
-                 void (*method)(const Key &key));
+                 void (*method)(const Key &key, void *arglist), void *arglist = nullptr);
 };
 
 template <std::size_t MaxLength>
@@ -493,6 +500,17 @@ public:
 
     String(const String &other) = default;
     String &operator=(const String &other) = default;
+
+    std::size_t Size() const {
+        return length_;
+    }
+    
+    char &operator[](const std::size_t index) {
+        return data_[index];
+    }
+    const char &operator[](const std::size_t index) const {
+        return data_[index];
+    }
 
     std::strong_ordering operator<=>(const String &other) const {
         std::size_t len = std::min(length_, other.length_);
@@ -877,8 +895,34 @@ template <typename Key, typename Value,
           File::FileConfig::FileID IndexFile,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
+const Value &Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Get(const Key &key) {
+    auto it = max_key_to_index_.lower_bound(key);
+    if (it != max_key_to_index_.end()) {
+        Index index = it->second;
+        const Block &block = cache_.ReadBlock(index.block_index_);
+        if (key < block[0].key_) {
+            throw std::runtime_error("No such book.");
+        } // 不在这个块里
+        const Unit *first = block.data_;
+        const Unit *last = block.data_ + index.data_count_;
+        const Unit *pos = std::lower_bound(first, last, key, [](const Unit &a, const Key &b) {
+            return a.key_ < b;
+        });
+
+        if ((pos != last) && (!(key < pos->key_))) {
+            return pos->value_;
+        }
+    }
+    throw std::runtime_error("No such book.");
+}
+
+template <typename Key, typename Value,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
+          std::size_t BlockCapacity,
+          std::size_t CacheCapacity>
 void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const Key &left_key, const Key &right_key,
-                                                              void (*method)(const Key &key, const Value &value)) {
+                                                              void (*method)(const Key &key, const Value &value, void *arglist), void *arglist) {
     for (auto it = max_key_to_index_.lower_bound(left_key); it != max_key_to_index_.end();) {
         Index index = it->second;
         const Block &block = cache_.ReadBlock(index.block_index_);
@@ -889,13 +933,29 @@ void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Proces
         // 有交
         for (std::size_t i = 0; i  < index.data_count_; ++i) {
             if ((!(block[i].key_ < left_key)) && (!(right_key < block[i].key_)) ) {
-                method(block[i].key_, block[i].value_);
+                method(block[i].key_, block[i].value_, arglist);
             }
         }
         if (!(it->first < right_key)) {
             break;
         }
         ++it;
+    }
+    return;
+}
+
+template <typename Key, typename Value,
+          File::FileConfig::FileID BlockFile,
+          File::FileConfig::FileID IndexFile,
+          std::size_t BlockCapacity,
+          std::size_t CacheCapacity>
+void Map<Key, Value, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(void (*method)(const Key &key, const Value &value, void *arglist), void *arglist) {
+    for (auto it = max_key_to_index_.begin(); it != max_key_to_index_.end(); ++it) {
+        Index index = it->second;
+        const Block &block = cache_.ReadBlock(index.block_index_);
+        for (std::size_t i = 0; i  < index.data_count_; ++i) {
+            method(block[i].key_, block[i].value_, arglist);
+        }
     }
     return;
 }
@@ -933,7 +993,7 @@ template <typename Key,
           std::size_t BlockCapacity,
           std::size_t CacheCapacity>
 void Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const Key &left_key, const Key &right_key,
-                                                            void (*method)(const Key &key)) {
+                                                            void (*method)(const Key &key, void *arglist), void *arglist) {
     using SMonoMap = Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::MonoMap;
     for (auto it = SMonoMap::max_key_to_index_.lower_bound(left_key); it != SMonoMap::max_key_to_index_.end();) {
         typename SMonoMap::Index index = it->second;
@@ -943,10 +1003,10 @@ void Set<Key, BlockFile, IndexFile, BlockCapacity, CacheCapacity>::Process(const
             break;
         }
         // 有交
-        
+
         for (std::size_t i = 0; i  < index.data_count_; ++i) {
             if ((!(block[i].key_ < left_key)) && (!(right_key < block[i].key_)) ) {
-                method(block[i].key_);
+                method(block[i].key_, arglist);
             }
         }
         if (!(it->first < right_key)) {

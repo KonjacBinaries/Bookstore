@@ -14,8 +14,8 @@ private:
 
     Log::SystemLog system_log_;
 
-    User::User user_;
     Book::Book book_;
+    User::User user_;
 
     User::User::UserInfo current_user_;
     std::stack<std::pair<User::UserID, std::size_t> > user_stack_; // 登录栈，后一项表示选中了哪个槽位的书（0表示未选中）
@@ -25,8 +25,8 @@ private:
 public:
     Kernel() : FileIO_Lock_(),
                system_log_(),
-               user_(),
                book_(),
+               user_(),
                current_user_(),
                user_stack_(),
                book_stack_(),
