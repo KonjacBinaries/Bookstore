@@ -1,4 +1,9 @@
 #pragma once
+/**
+ * 系统日志：包含全部信息
+ * 员工日志：仅包含关键员工操作
+ * 财务日志：仅包含关键财务信息
+ */
 
 #include "Structure.hpp"
 #include "Book.hpp"

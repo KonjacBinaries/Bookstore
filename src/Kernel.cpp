@@ -1,9 +1,8 @@
 #include "Kernel.hpp"
+#include "User.hpp"
 
 #include <cstddef>
-#include <format>
 #include <stdexcept>
-#include "User.hpp"
 
 #define Invalid throw std::runtime_error("Invalid")
 
@@ -28,14 +27,18 @@ void Kernel::_su_(const User::UserID &userid) {
         switch (error_code) {
             case 0 :
                 system_log_.Report<true, false, false>(
-                    log("[Error] User \"", userid, "\" does not exist.")
+                    log("[Warn] User \"", userid, "\" does not exist.")
                 );
                 break;
             case 1 :
                 system_log_.Report<true, false, false>(
-                    log("[Error] Current user's privilege isn't greater than \"", userid, "\"'s privilege.")
+                    log("[Warn] Current user's privilege isn't greater than \"", userid, "\"'s privilege.")
                 );
                 break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
         }
         Invalid;
     } catch(...) {
@@ -47,6 +50,7 @@ void Kernel::_su_(const User::UserID &userid) {
 
     current_user_ = user_.user_.Get(userid);
     auto &[UID, PWD, NAME, PVG] = current_user_;
+    user_set_.insert(UID);
     user_stack_.push(std::make_pair(userid, 0)); // 刚登陆的时候，不选择书籍
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
@@ -55,7 +59,7 @@ void Kernel::_su_(const User::UserID &userid) {
             );
             break;
         case std::size_t(User::Privilege::Staff):
-            system_log_.Report<true, false, true>(
+            system_log_.Report<true, false, false>(
                 log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") logged in.")
             );
             break;
@@ -73,14 +77,18 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
         switch (error_code) {
             case 0 :
                 system_log_.Report<true, false, false>(
-                    log("[Error] User \"", userid, "\" does not exist.")
+                    log("[Warn] User \"", userid, "\" does not exist.")
                 );
                 break;
             case 1 :
                 system_log_.Report<true, false, false>(
-                    log("[Error] Current user entered a wrong password.")
+                    log("[Warn] Current user entered a wrong password.")
                 );
                 break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
         }
         Invalid;
     } catch(...) {
@@ -92,6 +100,7 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
 
     current_user_ = user_.user_.Get(userid);
     auto &[UID, PWD, NAME, PVG] = current_user_;
+    user_set_.insert(UID);
     user_stack_.push(std::make_pair(userid, 0)); // 刚登陆的时候，不选择书籍
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
@@ -100,7 +109,7 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
             );
             break;
         case std::size_t(User::Privilege::Staff):
-            system_log_.Report<true, false, true>(
+            system_log_.Report<true, false, false>(
                 log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") logged in.")
             );
             break;
@@ -109,12 +118,17 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
                 log("[Info] The shop manager logged in.")
             );
             break;
+        default:
+            system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
     }
 }
 void Kernel::_logout_() {
     if (user_stack_.empty()) {
         system_log_.Report<true, false, false>(
-            log("[Error] Try to pop a empty user stack.")
+            log("[Warn] Try to pop a empty user stack.")
         );
         Invalid;
     }
@@ -131,6 +145,7 @@ void Kernel::_logout_() {
     user_stack_.pop();
 
     auto &[UID, PWD, NAME, PVG] = current_user_;
+    user_set_.erase(user_set_.find(UID));
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
@@ -138,7 +153,7 @@ void Kernel::_logout_() {
             );
             break;
         case std::size_t(User::Privilege::Staff):
-            system_log_.Report<true, false, true>(
+            system_log_.Report<true, false, false>(
                 log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") logged out.")
             );
             break;
@@ -147,6 +162,11 @@ void Kernel::_logout_() {
                 log("[Info] The shop manager logged out.")
             );
             break;
+        default:
+            system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
     }
     
     if (user_stack_.size()) {
@@ -160,9 +180,14 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
         switch (error_code) {
             case 0 :
                 system_log_.Report<true, false, false>(
-                    log("[Error] Invalid insertion: the UID already exists.")
+                    log("[Warn] Invalid insertion: the UID already exists.")
                 );
                 break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+                Invalid;
         }
         Invalid;
     } catch(...) {
@@ -172,53 +197,235 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
         Invalid;
     }
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-*/
 void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_password) {
+    if (GetPrivilege() == User::Privilege::Guest) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Guest cannot change password.")
+        );
+        Invalid;
+    }
 
+    try {
+        user_._passwd_(userid, GetPrivilege(), new_password);
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 0 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] User \"", userid, "\" does not exist.")
+                );
+                break;
+            case 1 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] Current user's privilege isn't enough to change password without the privious one.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+                Invalid;
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
+
+    const auto &[UID, PWD, NAME, PVG] = user_.user_.Get(userid);
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
+
+    if (current_user_.user_id_ == userid) {
+        current_user_.password_ = new_password; // 特别注意改当前用户密码的情况
+    }
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-*/
 void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_password, const User::Password &new_password) {
+    if (GetPrivilege() == User::Privilege::Guest) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Guest cannot change password.")
+        );
+        Invalid;
+    }
 
+    try {
+        user_._passwd_(userid, current_password, new_password);
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 0 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] User \"", userid, "\" does not exist.")
+                );
+                break;
+            case 1 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] Current user's privilege isn't enough to change password without the privious one.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+                Invalid;
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
+
+    const auto &[UID, PWD, NAME, PVG] = user_.user_.Get(userid);
+    const auto &[cUID, cPWD, cNAME, cPVG] = current_user_;
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Customer):
+            system_log_.Report<true, false, false>(
+                log("[Info] Customer \"", cNAME, "\"(UID: ", cUID, ") changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+            );
+            break;
+        case std::size_t(User::Privilege::Staff):
+            system_log_.Report<true, false, false>(
+                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+            );
+            system_log_.Report<false, false, true>(
+                log("Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+            );
+            break;
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
+
+    if (current_user_.user_id_ == userid) {
+        current_user_.password_ = new_password; // 特别注意改当前用户密码的情况
+    }
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-*/
 void Kernel::_useradd_(const User::UserID &userid, const User::Password &password, const std::size_t &privilege, const User::Username &username) {
+    if ((privilege != 1) && (privilege != 3) && (privilege != 7)) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] The new user's privilege is invalid.")
+        );
+        Invalid;
+    }
+    if (std::size_t(GetPrivilege()) <= privilege) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Current user does not have enough privilege.")
+        );
+        Invalid;
+    } 
 
+    try {
+        user_._useradd_(userid, password, static_cast<User::Privilege>(privilege), username);
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 0 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] User \"", userid, "\" already exists.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+                Invalid;
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
+
+    const auto &[cUID, cPWD, cNAME, cPVG] = current_user_;
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Staff):
+            system_log_.Report<true, false, false>(
+                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", username, "\"(UID: ", userid, ").")
+            );
+            system_log_.Report<false, false, true>(
+                log("Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", username, "\"(UID: ", userid, ").")
+            );
+            break;
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager created the account \"", username, "\"(UID: ", userid, ").")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-*/
 void Kernel::_delete_(const User::UserID &userid) {
+    if (user_set_.find(userid) != user_set_.end()) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] User \"", userid, "\" has not logged out.")
+        );
+        Invalid;
+    }
 
+    try {
+        user_._delete_(userid, GetPrivilege());
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 0 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] Current user does not have enough privilege.")
+                );
+                break;
+            case 1:
+                system_log_.Report<true, false, false>(
+                    log("[Warn] User \"", userid, "\" does not exist.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+                Invalid;
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
+
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager deleted the account \"", userid, "\".")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
 }
 
 /**
@@ -229,6 +436,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_show_(const std::optional<Book::ISBN> &isbn,
                     const std::optional<Book::Bookname> &bookname,
@@ -244,6 +452,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
 
@@ -251,7 +460,7 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
 void Kernel::_select_(const Book::ISBN &isbn) {
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
         system_log_.Report<true, false, false>(
-            log("[Error] Current user does not have enough privilege.")
+            log("[Warn] Current user does not have enough privilege.")
         );
         Invalid;
     } 
@@ -260,8 +469,11 @@ void Kernel::_select_(const Book::ISBN &isbn) {
     auto &[UID, PWD, NAME, PVG] = current_user_;
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
-            system_log_.Report<true, false, true>(
+            system_log_.Report<true, false, false>(
                 log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") selected (or created) the book ", isbn, ".")
+            );
+            system_log_.Report<false, false, true>(
+                log("Staff \"", NAME, "\"(UID: ", UID, ") selected (or created) the book ", isbn, ".")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -269,6 +481,11 @@ void Kernel::_select_(const Book::ISBN &isbn) {
                 log("[Info] The shop manager selected (or created) the book ", isbn, ".")
             );
             break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
     }
 
     if (user_stack_.top().second != 0) {
@@ -300,6 +517,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
                   const std::optional<Book::Bookname> &bookname,
@@ -316,6 +534,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_import_(const std::size_t &quantity, const std::size_t &total_cost) {
 
@@ -329,6 +548,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_show_finance_() {
 
@@ -341,6 +561,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_show_finance_(const std::size_t &count) {
 
@@ -353,6 +574,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_log_() {
 
@@ -365,6 +587,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_report_finance_() {
 
@@ -377,6 +600,7 @@ current_user_,
 user_stack_,
 book_stack_,
 find_book_stack_index_
+user_set_
 */
 void Kernel::_report_employee_() {
 

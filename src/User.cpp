@@ -61,12 +61,9 @@ void User::_passwd_(const UserID &userid, const Password &current_password, cons
     }
 }
 
-void User::_useradd_(const UserID &userid, const Password &password, const Privilege &privilege, const Username &username, const Privilege &operator_privilege) {
-    if (static_cast<std::size_t>(privilege) >= static_cast<std::size_t>(operator_privilege)) {
-        ERR(0);
-    }
+void User::_useradd_(const UserID &userid, const Password &password, const Privilege &privilege, const Username &username) {
     if (!user_.Insert(userid, UserInfo(userid, password, username, privilege))) {
-        ERR(1);
+        ERR(0);
     }
 }
 

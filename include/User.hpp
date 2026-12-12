@@ -82,7 +82,7 @@ public:
     void _passwd_(const UserID &userid, const Password &current_password, const Password &new_password);
 
     // 创建账户
-    void _useradd_(const UserID &userid, const Password &password, const Privilege &privilege, const Username &username, const Privilege &operator_privilege);
+    void _useradd_(const UserID &userid, const Password &password, const Privilege &privilege, const Username &username);
 
     // 删除帐户
     void _delete_(const UserID &userid, const Privilege &operator_privilege);

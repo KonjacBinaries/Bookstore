@@ -7,6 +7,7 @@
 #include "Shell.hpp"
 
 #include <vector>
+#include <set>
 
 namespace Shell { class Shell; }
 namespace Kernel {
@@ -24,6 +25,7 @@ private:
 
     User::User::UserInfo current_user_;
     std::stack<std::pair<User::UserID, std::size_t> > user_stack_; // 登录栈，后一项表示选中了哪个槽位的书（0表示未选中）
+    std::multiset<User::UserID> user_set_; // 速查登录的用户UID
 
     std::vector<std::pair<Book::ISBN, std::size_t> > book_stack_; // 被选中的书(1-based) | 每个槽位(1-based)的书被选中了几次
     std::map<Book::ISBN, std::size_t> find_book_stack_index_; // 通过书找到对应的槽位
@@ -44,6 +46,7 @@ public:
         user_(),
         current_user_(),
         user_stack_(),
+        user_set_(),
         book_stack_(),
         find_book_stack_index_() {
         system_log_.Report<true, false, false>("[Info] Kernel launched successfully.");
