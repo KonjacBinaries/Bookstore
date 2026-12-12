@@ -29,14 +29,16 @@ void SystemLog::FinanceLog::_buy_(const Utils::Time &time, const Book::ISBN &isb
 void SystemLog::FinanceLog::_import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money) {
     finance_.Insert(FinanceEvent(time, EventType::ImportBook, isbn, quantity, money));
 }
-// << std::fixed << std::setprecision(2)
-bool SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr) {
+void ERR(const std::size_t &ERROR_CODE) {
+    throw ERROR_CODE;
+}
+void SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr) {
     if (count == 0) {
         ostr << '\n';
-        return true;
+        return;
     }
     if (count > finance_.Size()) {
-        return false;
+        ERR(0);
     }
     std::tuple<std::size_t, std::size_t> arglist{0, 0};
     finance_.Process(finance_.Size() - count, finance_.Size() - 1, [](const FinanceEvent &trade, void *arglist)->void {
@@ -51,7 +53,6 @@ bool SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr
          << "+ " << (std::get<0>(arglist) * 1.0 / 100.0)
          << " - " << (std::get<1>(arglist) * 1.0 / 100.0)
          << '\n';
-    return true;
 }
 void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
     std::tuple<std::size_t, std::size_t> arglist{0, 0};

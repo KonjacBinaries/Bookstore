@@ -68,7 +68,7 @@ private:
 
         void _buy_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money);
         void _import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money);
-        bool _show_finance_(std::size_t count, std::ostream &ostr);
+        void _show_finance_(std::size_t count, std::ostream &ostr);
         void _show_finance_(std::ostream &ostr);
         void _report_finance_(std::ostream &ostr);
 
@@ -124,8 +124,8 @@ public:
     void _import_(const Book::ISBN &isbn, std::size_t quantity, std::size_t money) {
         finance_log_._import_(Utils::CurrentTime(), isbn, quantity, money);
     }
-    bool _show_finance_(std::size_t count, std::ostream &ostr) {
-        return finance_log_._show_finance_(count, ostr);
+    void _show_finance_(std::size_t count, std::ostream &ostr) {
+        finance_log_._show_finance_(count, ostr);
     }
     void _show_finance_(std::ostream &ostr) {
         finance_log_._show_finance_(ostr);

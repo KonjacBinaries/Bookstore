@@ -71,16 +71,20 @@ void Book::_show_(std::size_t trait_type, const Trait &trait, std::ostream &ostr
     }
 }
 
-std::optional<std::size_t> Book::_buy_(const ISBN &isbn, std::size_t quantity) {
+void ERR(const std::size_t &ERROR_CODE) {
+    throw ERROR_CODE;
+}
+
+std::size_t Book::_buy_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     // 没有这本书
     if (!book_.Find(isbn, temp)) {
-        return std::nullopt;
+        ERR(0);
     } 
 
     // 无货（如果一本图书只有ISBN信息，当然也处于无货状态）
     if (temp.stock_ < quantity) {
-        return std::nullopt;
+        ERR(1);
     }
 
     temp.stock_ -= quantity;
@@ -93,10 +97,6 @@ void Book::_select_(const ISBN &isbn) {
     if (!book_.Find(isbn)) {
         Create(isbn);
     }
-}
-
-void ERR(const std::size_t &ERROR_CODE) {
-    throw ERROR_CODE;
 }
 
 void Book::_modify_(const ISBN &old_isbn,

@@ -1,8 +1,11 @@
 #include "Kernel.hpp"
+#include "Book.hpp"
 #include "User.hpp"
+#include "Structure.hpp"
 
 #include <cstddef>
 #include <stdexcept>
+#include <string>
 
 #define Invalid throw std::runtime_error("Invalid")
 
@@ -55,12 +58,12 @@ void Kernel::_su_(const User::UserID &userid) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", NAME, "\"(UID: ", UID, ") logged in.")
+                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") logged in.")
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -105,12 +108,12 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", NAME, "\"(UID: ", UID, ") logged in.")
+                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") logged in.")
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -149,12 +152,12 @@ void Kernel::_logout_() {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", NAME, "\"(UID: ", UID, ") logged out.")
+                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") logged out.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") logged out.")
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") logged out.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -237,7 +240,7 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_pass
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+                log("[Info] The shop manager changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
             );
             break;
         default:
@@ -292,20 +295,20 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", cNAME, "\"(UID: ", cUID, ") changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+                log("[Info] Customer \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+                log("Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager changed \"", NAME, "\"(UID: ", UID, ")'s password.")
+                log("[Info] The shop manager changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
             );
             break;
         default:
@@ -428,34 +431,143 @@ void Kernel::_delete_(const User::UserID &userid) {
     }
 }
 
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_show_(const std::optional<Book::ISBN> &isbn,
                     const std::optional<Book::Bookname> &bookname,
                     const std::optional<Book::Author> &author,
-                    const std::optional<Book::Keyword> &keyword) {
+                    const std::optional<Book::Keyword> &keyword) { // keyword只有一个关键词由Shell检查
+    if (GetPrivilege() == User::Privilege::Guest) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Guest cannot show books.")
+        );
+        Invalid;
+    }
+    std::size_t count = bool(isbn.has_value()) 
+                        + bool(bookname.has_value()) 
+                        + bool(author.has_value()) 
+                        + bool(keyword.has_value());
+    if (count > 1) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] More than one query criteria are given.")
+        );
+        Invalid;
+    }
+    if (count == 0) {
+        book_._show_(shell_->ostr_);
+        system_log_.Report<true, false, false>(
+            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed all books.")
+        );
+        return;
+    } // 全量查询
+    if (isbn.has_value()) {
+        book_._show_(isbn.value(), shell_->ostr_);
+        system_log_.Report<true, false, false>(
+            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose ISBN is \"", isbn.value(), "\".")
+        );
+        return;
+    } // ISBN查询
 
+    if (bookname.has_value()) {
+        book_._show_(Book::Trait_Bookname, bookname.value(), shell_->ostr_);
+        system_log_.Report<true, false, false>(
+            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose bookname is \"", bookname.value(), "\".")
+        );
+        return;
+    } // bookname查询
+    if (author.has_value()) {
+        book_._show_(Book::Trait_Author, author.value(), shell_->ostr_);
+        system_log_.Report<true, false, false>(
+            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose author is \"", author.value(), "\".")
+        );
+        return;
+    } // author查询
+    if (keyword.has_value()) {
+        book_._show_(Book::Trait_Keyword, keyword.value(), shell_->ostr_);
+        system_log_.Report<true, false, false>(
+            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose keyword is \"", keyword.value(), "\".")
+        );
+        return;
+    } // keyword查询
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
+    if (GetPrivilege() == User::Privilege::Guest) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Guest cannot buy books.")
+        );
+        Invalid;
+    }
+    if (quantity == 0) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Cannot buy 0 book.")
+        );
+        Invalid;
+    }
+    std::size_t money = 0;
+    try {
+        money = book_._buy_(isbn, quantity);
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 0 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] Book \"", isbn, "\" does not exist.")
+                );
+                break;
+            case 1 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] The amount of book \"", isbn, "\" isn't enough.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
 
+    auto &[UID, PWD, NAME, PVG] = current_user_;
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Customer):
+            system_log_.Report<true, false, false>(
+                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            system_log_.Report<false, true, false>(
+                log("[Sell] Customer \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            break;
+        case std::size_t(User::Privilege::Staff):
+            system_log_.Report<true, false, false>(
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            system_log_.Report<false, true, false>(
+                log("[Sell] Staff \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            system_log_.Report<false, false, true>(
+                log("Staff \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            break;
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            system_log_.Report<false, true, false>(
+                log("[Sell] The shop manager bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
+
+    system_log_._buy_(isbn, quantity, money);
+    shell_->ostr_ << std::fixed << std::setprecision(2)
+                  << (money * 1.0 / 100.0) << '\n';
 }
 void Kernel::_select_(const Book::ISBN &isbn) {
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
@@ -470,15 +582,15 @@ void Kernel::_select_(const Book::ISBN &isbn) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", NAME, "\"(UID: ", UID, ") selected (or created) the book ", isbn, ".")
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") selected (or created) the book \"", isbn, "\".")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", NAME, "\"(UID: ", UID, ") selected (or created) the book ", isbn, ".")
+                log("Staff \"", UID, "\"(NAME: ", NAME, ") selected (or created) the book \"", isbn, "\".")
             );
             break;
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager selected (or created) the book ", isbn, ".")
+                log("[Info] The shop manager selected (or created) the book \"", isbn, "\".")
             );
             break;
         default:
@@ -509,101 +621,228 @@ void Kernel::_select_(const Book::ISBN &isbn) {
         user_stack_.top().second = book_stack_.size() - 1;
     }
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
                   const std::optional<Book::Bookname> &bookname,
                   const std::optional<Book::Author> &author,
                   const std::optional<Book::Keyword> &keyword,
                   const std::optional<std::size_t> &price) {
+    if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Current user does not have enough privilege.")
+        );
+        Invalid;
+    } 
+    if (user_stack_.top().second == 0) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Current user has not select any book.")
+        );
+        Invalid;
+    } 
+    const Book::ISBN &selected = book_stack_[user_stack_.top().second].first;
+    try {
+        book_._modify_(selected, isbn, bookname, author, keyword, price);
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 1 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] The ISBN \"", isbn.value(), "\" already exists.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
+
+    if (isbn.has_value()) {
+        auto it = find_book_stack_index_.find(selected);
+        std::size_t slot = it->second;
+        book_stack_[slot].first = isbn.value(); // 换ISBN
+        find_book_stack_index_.erase(it);
+        find_book_stack_index_.emplace(isbn.value(), slot);
+    }
+
+    std::string cISBN = isbn.has_value() ? log("\"", isbn.value(), "\"") : log("Unchanged");
+    std::string cBookname= bookname.has_value() ? log("\"", bookname.value(), "\"") : log("Unchanged");
+    std::string cAuthor= author.has_value() ? log("\"", author.value(), "\"") : log("Unchanged");
+    std::string cKeyword = keyword.has_value() ? log("\"", keyword.value(), "\"") : log("Unchanged");
+    std::string cPrice = price.has_value() ? std::to_string(price.value()) : log("Unchanged");
+    auto &[UID, PWD, NAME, PVG] = current_user_;
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Staff):
+            system_log_.Report<true, false, false>(
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") changed the information of the book \"", selected, "\". \
+                    Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
+            );
+            system_log_.Report<false, false, true>(
+                log("Staff \"", UID, "\"(NAME: ", NAME, ") changed the information of the book \"", selected, "\". \
+                    Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
+            );
+            break;
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager changed the information of the book \"", selected, "\". \
+                    Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
 
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
-void Kernel::_import_(const std::size_t &quantity, const std::size_t &total_cost) {
+void Kernel::_import_(const std::size_t &quantity, const std::size_t &total_cost) { // 特别注意，钱的单位都是分
+    if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Current user does not have enough privilege.")
+        );
+        Invalid;
+    } 
+    if (user_stack_.top().second == 0) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Current user has not select any book.")
+        );
+        Invalid;
+    } 
+    const Book::ISBN &selected = book_stack_[user_stack_.top().second].first;
+    if (quantity == 0) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Cannot import 0 book.")
+        );
+        Invalid;
+    }
+    if (total_cost == 0) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Cannot import books for free.")
+        );
+        Invalid;
+    }
 
+    try {
+        book_._import_(selected, quantity);
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        ); // 正常情况下，任何错误码都不应出现
+        Invalid;
+    }
+
+    auto &[UID, PWD, NAME, PVG] = current_user_;
+    switch (std::size_t(current_user_.privilege_)) {
+        case std::size_t(User::Privilege::Staff):
+            system_log_.Report<true, false, false>(
+                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+            );
+            system_log_.Report<false, true, false>(
+                log("[Import] Staff \"", UID, "\"(NAME: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+            );
+            system_log_.Report<false, false, true>(
+                log("Staff \"", UID, "\"(NAME: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+            );
+            break;
+        case std::size_t(User::Privilege::Manager):
+            system_log_.Report<true, false, false>(
+                log("[Info] The shop manager imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+            );
+            system_log_.Report<false, true, false>(
+                log("[Import] The shop manager imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+            );
+            break;
+        default:
+            system_log_.Report<true, false, false>(
+                log("[Error] Unexpected error occurs.")
+            );
+            Invalid;
+    }
+
+    system_log_._import_(selected, quantity, total_cost);
 }
 
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_show_finance_() {
+    if (GetPrivilege() != User::Privilege::Manager) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Only manager can query logs.")
+        );
+        Invalid;
+    }
 
+    system_log_._show_finance_(shell_->ostr_);
+    system_log_.Report<true, false, false>(
+        log("[Info] All financial logs are shown.")
+    );
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_show_finance_(const std::size_t &count) {
+    if (GetPrivilege() != User::Privilege::Manager) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Only manager can query logs.")
+        );
+        Invalid;
+    }
 
+    try {
+        system_log_._show_finance_(count, shell_->ostr_);
+    } catch (std::size_t error_code) {
+        switch (error_code) {
+            case 0 :
+                system_log_.Report<true, false, false>(
+                    log("[Warn] Too many logs are required.")
+                );
+                break;
+            default:
+                system_log_.Report<true, false, false>(
+                    log("[Error] Unexpected error occurs.")
+                );
+        }
+        Invalid;
+    } catch(...) {
+        system_log_.Report<true, false, false>(
+            log("[Error] Unexpected error occurs.")
+        );
+        Invalid;
+    }
+    
+    system_log_.Report<true, false, false>(
+        log("[Info] The last ", std::to_string(count), " financial logs are shown.")
+    );
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_log_() {
+    if (GetPrivilege() != User::Privilege::Manager) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Only manager can query logs.")
+        );
+        Invalid;
+    }
 
+    system_log_._log_(shell_->ostr_);
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_report_finance_() {
+    if (GetPrivilege() != User::Privilege::Manager) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Only manager can query logs.")
+        );
+        Invalid;
+    }
 
+    system_log_._report_finance_(shell_->ostr_);
 }
-/**
-system_log_,
-book_,
-user_,
-current_user_,
-user_stack_,
-book_stack_,
-find_book_stack_index_
-user_set_
-*/
 void Kernel::_report_employee_() {
+    if (GetPrivilege() != User::Privilege::Manager) {
+        system_log_.Report<true, false, false>(
+            log("[Warn] Only manager can query logs.")
+        );
+        Invalid;
+    }
 
+    system_log_._report_employee_(shell_->ostr_);
 }
 
 } // namespace Kernel

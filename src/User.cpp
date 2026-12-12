@@ -71,7 +71,7 @@ void User::_delete_(const UserID &userid, const Privilege &operator_privilege) {
     if (operator_privilege != Privilege::Manager) {
         ERR(0);
     }
-    if (user_.Erase(userid)) {
+    if (!user_.Erase(userid)) {
         ERR(1);
     }
 }

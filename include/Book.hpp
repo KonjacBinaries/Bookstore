@@ -141,7 +141,7 @@ public:
     void _show_(std::size_t trait_type, const Trait &trait, std::ostream &ostr);
 
     // 购买图书（返回金钱与成功状态，单位：分）
-    std::optional<std::size_t> _buy_(const ISBN &isbn, std::size_t quantity);
+    [[nodiscard]] std::size_t _buy_(const ISBN &isbn, std::size_t quantity);
 
     // 选择图书
     void _select_(const ISBN &isbn);
