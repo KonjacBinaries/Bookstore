@@ -214,12 +214,12 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_pass
         switch (error_code) {
             case 0 :
                 system_log_.Report<true, false, false>(
-                    log("[Warn] User \"", userid, "\" does not exist.")
+                    log("[Warn] Current user's privilege isn't enough to change password without the privious one.")
                 );
                 break;
             case 1 :
                 system_log_.Report<true, false, false>(
-                    log("[Warn] Current user's privilege isn't enough to change password without the privious one.")
+                    log("[Warn] User \"", userid, "\" does not exist.")
                 );
                 break;
             default:
@@ -273,7 +273,7 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
                 break;
             case 1 :
                 system_log_.Report<true, false, false>(
-                    log("[Warn] Current user's privilege isn't enough to change password without the privious one.")
+                    log("[Warn] A incorrect old password is given.")
                 );
                 break;
             default:
@@ -670,18 +670,15 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") changed the information of the book \"", selected, "\". \
-                    Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") changed the information of the book \"", selected, "\". Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", UID, "\"(Username: ", NAME, ") changed the information of the book \"", selected, "\". \
-                    Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
+                log("Staff \"", UID, "\"(Username: ", NAME, ") changed the information of the book \"", selected, "\". Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager changed the information of the book \"", selected, "\". \
-                    Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
+                log("[Info] The shop manager changed the information of the book \"", selected, "\". Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
             );
             break;
         default:
