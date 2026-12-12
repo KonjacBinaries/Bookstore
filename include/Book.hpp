@@ -140,18 +140,18 @@ public:
     ~Book() = default;
 
     // 检索图书
-    void show(std::ostream &ostr);
-    void show(const ISBN &isbn, std::ostream &ostr);
-    void show(std::size_t trait_type, const Trait &trait, std::ostream &ostr);
+    void _show_(std::ostream &ostr);
+    void _show_(const ISBN &isbn, std::ostream &ostr);
+    void _show_(std::size_t trait_type, const Trait &trait, std::ostream &ostr);
 
     // 购买图书（返回金钱与成功状态，单位：分）
-    std::optional<std::size_t> buy(const ISBN &isbn, std::size_t quantity);
+    std::optional<std::size_t> _buy_(const ISBN &isbn, std::size_t quantity);
 
     // 选择图书
-    void select(const ISBN &isbn);
+    void _select_(const ISBN &isbn);
 
     // 修改图书信息（返回成功与否，isbn由Kernel拉取，再传给Book层）
-    bool modify(const ISBN &aim_isbn,
+    bool _modify_(const ISBN &aim_isbn,
                 const std::optional<ISBN> &isbn,
                 const std::optional<Bookname> &bookname,
                 const std::optional<Author> &author,
@@ -159,7 +159,7 @@ public:
                 const std::optional<std::size_t> &price);
 
     // 图书进货（total cost不需要向Book层汇报，isbn由Kernel拉取）
-    bool import(const ISBN &isbn, std::size_t quantity);
+    bool _import_(const ISBN &isbn, std::size_t quantity);
 
 };
 

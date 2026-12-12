@@ -35,7 +35,7 @@ void Book::Create(const ISBN &isbn) {
 }
 
 // 全部输出
-void Book::show(std::ostream &ostr) {
+void Book::_show_(std::ostream &ostr) {
     std::tuple<bool, std::ostream *> temp{false, &ostr};
     book_.Process([]([[maybe_unused]] const ISBN &isbn, const BookInfo &bookinfo, void *arglist)->void {
         std::tuple<bool, std::ostream *> &args = *reinterpret_cast<std::tuple<bool, std::ostream *> *>(arglist);
@@ -48,7 +48,7 @@ void Book::show(std::ostream &ostr) {
 }
 
 // 按ISBN检索
-void Book::show(const ISBN &isbn, std::ostream &ostr) {
+void Book::_show_(const ISBN &isbn, std::ostream &ostr) {
     if (!book_.Find(isbn)) {
         ostr << '\n';
         return;
@@ -57,7 +57,7 @@ void Book::show(const ISBN &isbn, std::ostream &ostr) {
 }
 
 // 按其他标准检索
-void Book::show(std::size_t trait_type, const Trait &trait, std::ostream &ostr) {
+void Book::_show_(std::size_t trait_type, const Trait &trait, std::ostream &ostr) {
     std::tuple<bool, Book *, std::ostream *> temp{false, this, &ostr};
     book_trait_.Process(Key(trait_type, trait, false, true),
                         Key(trait_type, trait, true, false),
@@ -71,7 +71,7 @@ void Book::show(std::size_t trait_type, const Trait &trait, std::ostream &ostr) 
     }
 }
 
-std::optional<std::size_t> Book::buy(const ISBN &isbn, std::size_t quantity) {
+std::optional<std::size_t> Book::_buy_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     // 没有这本书
     if (!book_.Find(isbn, temp)) {
@@ -89,14 +89,14 @@ std::optional<std::size_t> Book::buy(const ISBN &isbn, std::size_t quantity) {
 }
 
 // Book层面只需要作出这一点操作即可
-void Book::select(const ISBN &isbn) {
+void Book::_select_(const ISBN &isbn) {
     if (!book_.Find(isbn)) {
         Create(isbn);
     }
 }
 
 
-bool Book::modify(const ISBN &old_isbn,
+bool Book::_modify_(const ISBN &old_isbn,
             const std::optional<ISBN> &isbn,
             const std::optional<Bookname> &bookname,
             const std::optional<Author> &author,
@@ -181,7 +181,7 @@ bool Book::modify(const ISBN &old_isbn,
     return true;
 }
 
-bool Book::import(const ISBN &isbn, std::size_t quantity) {
+bool Book::_import_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     if (!book_.Find(isbn, temp)) {
         return false;

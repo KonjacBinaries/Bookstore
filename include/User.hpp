@@ -1,5 +1,6 @@
 #pragma once
 
+#include <pthread.h>
 #include "Structure.hpp"
 #include "Book.hpp"
 #include "Log.hpp"
@@ -69,9 +70,25 @@ public:
     }
     ~User() = default;
 
-    void AddUser(const UserID &user_id, const Password &password, const Username &username, Privilege privilege) {
-        
-    }
+    // 登录帐户
+    bool _su_(const UserID &userid, const Privilege &operator_privilege);
+    bool _su_(const UserID &userid, const Password &password);
+
+    // 注销帐户
+    // 这部分由Kernel负责
+
+    // 注册帐户
+    bool _register_(const UserID &userid, const Password &password, const Username &username);
+
+    // 修改密码
+    bool _passwd_(const UserID &userid, const Privilege &operator_privilege, const Password &new_password);
+    bool _passwd_(const UserID &userid, const Password &current_password, const Password &new_password);
+
+    // 创建账户
+    bool _useradd_(const UserID &userid, const Password &password, const Privilege &privilege, const Username &username, const Privilege &operator_privilege);
+
+    // 删除帐户
+    bool _delete_(const UserID &userid, const Privilege &operator_privilege);
 };
 
 }
