@@ -661,14 +661,6 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
         Invalid;
     }
 
-    if (isbn.has_value()) {
-        auto it = find_book_stack_index_.find(selected);
-        std::size_t slot = it->second;
-        book_stack_[slot].first = isbn.value(); // 换ISBN
-        find_book_stack_index_.erase(it);
-        find_book_stack_index_.emplace(isbn.value(), slot);
-    }
-
     std::string cISBN = isbn.has_value() ? log("\"", isbn.value(), "\"") : log("Unchanged");
     std::string cBookname= bookname.has_value() ? log("\"", bookname.value(), "\"") : log("Unchanged");
     std::string cAuthor= author.has_value() ? log("\"", author.value(), "\"") : log("Unchanged");
@@ -699,6 +691,13 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
             Invalid;
     }
 
+    if (isbn.has_value()) {
+        auto it = find_book_stack_index_.find(selected);
+        std::size_t slot = it->second;
+        book_stack_[slot].first = isbn.value(); // 换ISBN
+        find_book_stack_index_.erase(it);
+        find_book_stack_index_.emplace(isbn.value(), slot);
+    }
 }
 void Kernel::_import_(const std::size_t &quantity, const std::size_t &total_cost) { // 特别注意，钱的单位都是分
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
