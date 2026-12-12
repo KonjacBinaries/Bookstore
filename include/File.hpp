@@ -52,7 +52,7 @@ constexpr bool is_recycle_mode[] = {
     false,
     true,
     false,
-    true,
+    false,
     false
 }; // 是否启用回收
 

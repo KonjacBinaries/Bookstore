@@ -1,14 +1,10 @@
 #pragma once
 
-#include <pthread.h>
 #include "Structure.hpp"
 #include "Book.hpp"
-#include "Log.hpp"
 
-namespace Kernel {
-    class Kernel;
-} // namespace Kernel
-
+namespace Kernel { class Kernel; }
+namespace Log { class SystemLog; }
 
 namespace User {
 
@@ -31,6 +27,7 @@ enum class Privilege : std::size_t {
 // 全局只允许存在一个User对象，用于管理用户信息
 class User {
     friend Kernel::Kernel;
+    friend Log::SystemLog;
     
 private:
 

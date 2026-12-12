@@ -7,9 +7,8 @@
 #include <vector>
 #include <iomanip>
 
-namespace Kernel {
-    class Kernel;
-} // namespace Kernel
+namespace Kernel { class Kernel; }
+namespace Log { class SystemLog; }
 
 namespace Book {
 
@@ -43,6 +42,7 @@ std::vector<Keyword> KeywordLexer(const Keyword &keyword);
 
 class Book {
     friend Kernel::Kernel;
+    friend Log::SystemLog;
 
 private:
     struct BookInfo {
@@ -62,17 +62,13 @@ private:
         BookInfo &operator=(const BookInfo &other) = default;
 
         void Print(std::ostream &ostr) const {
-            ostr << isbn_ << '\t'
-                    << bookname_ << '\t'
-                    << author_ << '\t'
-                    << keyword_ << '\t'
-
-                    << std::fixed << std::setprecision(2) // 保留两位小数
-                    << (price_ * 1.0 / 100.0)
-                    << std::defaultfloat << std::setprecision(6)
-                    << '\t'
-
-                    << stock_ << '\n';
+            ostr << std::fixed << std::setprecision(2)
+                 << isbn_ << '\t'
+                 << bookname_ << '\t'
+                 << author_ << '\t'
+                 << keyword_ << '\t'
+                 << (price_ * 1.0 / 100.0) << '\t'
+                 << stock_ << '\n';
         }
     }; 
 
