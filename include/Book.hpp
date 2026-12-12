@@ -61,13 +61,19 @@ private:
         BookInfo(const BookInfo &other) = default;
         BookInfo &operator=(const BookInfo &other) = default;
 
+        std::string reserve_two_decimal(std::size_t value) const {
+            std::string pre = std::to_string(value / (std::size_t(100)));
+            value %= (std::size_t(100));
+            std::string suf = std::to_string(value);
+            return pre + "." + (value < 10 ? "0" : "") + suf;
+        }
         void Print(std::ostream &ostr) const {
             ostr << std::fixed << std::setprecision(2)
                  << isbn_ << '\t'
                  << bookname_ << '\t'
                  << author_ << '\t'
                  << keyword_ << '\t'
-                 << (price_ * 1.0 / 100.0) << '\t'
+                 << reserve_two_decimal(price_) << '\t'
                  << stock_ << '\n';
         }
     }; 

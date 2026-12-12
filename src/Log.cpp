@@ -32,6 +32,12 @@ void SystemLog::FinanceLog::_import_(const Utils::Time &time, const Book::ISBN &
 void ERR(const std::size_t &ERROR_CODE) {
     throw ERROR_CODE;
 }
+std::string reserve_two_decimal(std::size_t value) {
+    std::string pre = std::to_string(value / (std::size_t(100)));
+    value %= (std::size_t(100));
+    std::string suf = std::to_string(value);
+    return pre + "." + (value < 10 ? "0" : "") + suf;
+}
 void SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr) {
     if (count == 0) {
         ostr << '\n';
@@ -50,8 +56,8 @@ void SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr
         }
     }, &arglist);
     ostr << std::fixed << std::setprecision(2)
-         << "+ " << (std::get<0>(arglist) * 1.0 / 100.0)
-         << " - " << (std::get<1>(arglist) * 1.0 / 100.0)
+         << "+ " << reserve_two_decimal(std::get<0>(arglist))
+         << " - " << reserve_two_decimal(std::get<1>(arglist))
          << '\n';
 }
 void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
@@ -67,8 +73,8 @@ void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
         }, &arglist);
     }
     ostr << std::fixed << std::setprecision(2)
-         << "+ " << (std::get<0>(arglist) * 1.0 / 100.0)
-         << " - " << (std::get<1>(arglist) * 1.0 / 100.0)
+         << "+ " << reserve_two_decimal(std::get<0>(arglist))
+         << " - " << reserve_two_decimal(std::get<1>(arglist))
          << '\n';
     return;
 }
