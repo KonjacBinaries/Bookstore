@@ -501,6 +501,22 @@ public:
     String(const String &other) = default;
     String &operator=(const String &other) = default;
 
+    operator std::string() {
+        std::string temp = "";
+        for (std::size_t i = 0; i < length_; ++i) {
+            temp.push_back(data_[i]);
+        }
+        return temp;
+    }
+
+    operator std::string() const {
+        std::string temp = "";
+        for (std::size_t i = 0; i < length_; ++i) {
+            temp.push_back(data_[i]);
+        }
+        return temp;
+    }
+
     std::size_t Size() const {
         return length_;
     }

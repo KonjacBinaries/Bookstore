@@ -147,7 +147,7 @@ public:
     void _select_(const ISBN &isbn);
 
     // 修改图书信息（返回成功与否，isbn由Kernel拉取，再传给Book层）
-    bool _modify_(const ISBN &aim_isbn,
+    void _modify_(const ISBN &aim_isbn,
                 const std::optional<ISBN> &isbn,
                 const std::optional<Bookname> &bookname,
                 const std::optional<Author> &author,
@@ -155,7 +155,7 @@ public:
                 const std::optional<std::size_t> &price);
 
     // 图书进货（total cost不需要向Book层汇报，isbn由Kernel拉取）
-    bool _import_(const ISBN &isbn, std::size_t quantity);
+    void _import_(const ISBN &isbn, std::size_t quantity);
 
 };
 

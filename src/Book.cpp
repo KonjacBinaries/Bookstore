@@ -95,8 +95,11 @@ void Book::_select_(const ISBN &isbn) {
     }
 }
 
+void ERR(const std::size_t &ERROR_CODE) {
+    throw ERROR_CODE;
+}
 
-bool Book::_modify_(const ISBN &old_isbn,
+void Book::_modify_(const ISBN &old_isbn,
             const std::optional<ISBN> &isbn,
             const std::optional<Bookname> &bookname,
             const std::optional<Author> &author,
@@ -106,7 +109,7 @@ bool Book::_modify_(const ISBN &old_isbn,
     BookInfo new_info, old_info;
     // 目标图书不存在
     if (!book_.Find(old_isbn, old_info)) {
-        return false;
+        ERR(0);
     }
     new_info = old_info;
 
@@ -114,7 +117,7 @@ bool Book::_modify_(const ISBN &old_isbn,
     if (isbn.has_value()) {
         // 不允许将 ISBN 改为原有的 ISBN
         if (book_.Find(isbn.value())) {
-            return false;
+            ERR(1);
         }
         new_isbn = isbn.value();
         new_info.isbn_ = new_isbn;
@@ -178,16 +181,17 @@ bool Book::_modify_(const ISBN &old_isbn,
     }
     // price不需要单独维护
     // 只要目标图书存在，修改总是会成功
-    return true;
 }
 
-bool Book::_import_(const ISBN &isbn, std::size_t quantity) {
+void Book::_import_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     if (!book_.Find(isbn, temp)) {
-        return false;
+        ERR(0);
     }
     temp.stock_ += quantity;
-    return book_.Modify(isbn, temp);
+    if (!book_.Modify(isbn, temp)) {
+        ERR(1);
+    }
 }
 
 }

@@ -27,6 +27,14 @@ private:
 
     std::vector<std::pair<Book::ISBN, std::size_t> > book_stack_; // 被选中的书(1-based) | 每个槽位(1-based)的书被选中了几次
     std::map<Book::ISBN, std::size_t> find_book_stack_index_; // 通过书找到对应的槽位
+
+    User::Privilege GetPrivilege() {
+        if (user_stack_.empty()) {
+            return User::Privilege::Guest;
+        }
+        return current_user_.privilege_;
+    }
+
 public:
     Kernel() :
         shell_(nullptr),
@@ -65,6 +73,7 @@ public:
                 const std::optional<Book::Author> &author,
                 const std::optional<Book::Keyword> &keyword);
     void _buy_(const Book::ISBN &isbn, const std::size_t &quantity);
+    void _select_(const Book::ISBN &isbn);
     void _modify_(const std::optional<Book::ISBN> &isbn,
                   const std::optional<Book::Bookname> &bookname,
                   const std::optional<Book::Author> &author,
