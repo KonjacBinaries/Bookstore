@@ -295,15 +295,15 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
+                log("[Info] Customer \"", cUID, "\"(Username: ", cNAME, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
+                log("[Info] Staff \"", cUID, "\"(Username: ", cNAME, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
+                log("Staff \"", cUID, "\"(Username: ", cNAME, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -363,15 +363,15 @@ void Kernel::_useradd_(const User::UserID &userid, const User::Password &passwor
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", userid, "\"(Username: ", username, ").")
+                log("[Info] Staff \"", cUID, "\"(Username: ", cNAME, ") created the account \"", userid, "\"(Username: ", username, ").")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", userid, "\"(Username: ", username, ").")
+                log("Staff \"", cUID, "\"(Username: ", cNAME, ") created the account \"", userid, "\"(Username: ", username, ").")
             );
             break;
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager created the account \"", username, "\"(UID: ", userid, ").")
+                log("[Info] The shop manager created the account \"", userid, "\"(Username: ", username, ").")
             );
             break;
         default:
@@ -454,14 +454,14 @@ void Kernel::_show_(const std::optional<Book::ISBN> &isbn,
     if (count == 0) {
         book_._show_(shell_->ostr_);
         system_log_.Report<true, false, false>(
-            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed all books.")
+            log("[Info] The user \"",current_user_.user_id_, "\"(Username: ", current_user_.username_, ") showed all books.")
         );
         return;
     } // 全量查询
     if (isbn.has_value()) {
         book_._show_(isbn.value(), shell_->ostr_);
         system_log_.Report<true, false, false>(
-            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose ISBN is \"", isbn.value(), "\".")
+            log("[Info] The user \"",current_user_.user_id_, "\"(Username: ", current_user_.username_, ") showed books whose ISBN is \"", isbn.value(), "\".")
         );
         return;
     } // ISBN查询
@@ -469,21 +469,21 @@ void Kernel::_show_(const std::optional<Book::ISBN> &isbn,
     if (bookname.has_value()) {
         book_._show_(Book::Trait_Bookname, bookname.value(), shell_->ostr_);
         system_log_.Report<true, false, false>(
-            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose bookname is \"", bookname.value(), "\".")
+            log("[Info] The user \"",current_user_.user_id_, "\"(Username: ", current_user_.username_, ") showed books whose bookname is \"", bookname.value(), "\".")
         );
         return;
     } // bookname查询
     if (author.has_value()) {
         book_._show_(Book::Trait_Author, author.value(), shell_->ostr_);
         system_log_.Report<true, false, false>(
-            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose author is \"", author.value(), "\".")
+            log("[Info] The user \"",current_user_.user_id_, "\"(Username: ", current_user_.username_, ") showed books whose author is \"", author.value(), "\".")
         );
         return;
     } // author查询
     if (keyword.has_value()) {
         book_._show_(Book::Trait_Keyword, keyword.value(), shell_->ostr_);
         system_log_.Report<true, false, false>(
-            log("[Info] The user \"",current_user_.username_, "\"(UID: ", current_user_.user_id_, ") showed books whose keyword is \"", keyword.value(), "\".")
+            log("[Info] The user \"",current_user_.user_id_, "\"(Username: ", current_user_.username_, ") showed books whose keyword is \"", keyword.value(), "\".")
         );
         return;
     } // keyword查询
