@@ -58,12 +58,12 @@ void Kernel::_su_(const User::UserID &userid) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") logged in.")
+                log("[Info] Customer \"", UID, "\"(Username: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") logged in.")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -108,12 +108,12 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") logged in.")
+                log("[Info] Customer \"", UID, "\"(Username: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") logged in.")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") logged in.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -152,12 +152,12 @@ void Kernel::_logout_() {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") logged out.")
+                log("[Info] Customer \"", UID, "\"(Username: ", NAME, ") logged out.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") logged out.")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") logged out.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -240,7 +240,7 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_pass
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
+                log("[Info] The shop manager changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             break;
         default:
@@ -295,20 +295,20 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
+                log("[Info] Customer \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
+                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
+                log("Staff \"", cNAME, "\"(UID: ", cUID, ") changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager changed \"", UID, "\"(NAME: ", NAME, ")'s password.")
+                log("[Info] The shop manager changed \"", UID, "\"(Username: ", NAME, ")'s password.")
             );
             break;
         default:
@@ -363,10 +363,10 @@ void Kernel::_useradd_(const User::UserID &userid, const User::Password &passwor
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", username, "\"(UID: ", userid, ").")
+                log("[Info] Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", userid, "\"(Username: ", username, ").")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", username, "\"(UID: ", userid, ").")
+                log("Staff \"", cNAME, "\"(UID: ", cUID, ") created the account \"", userid, "\"(Username: ", username, ").")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -533,21 +533,21 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+                log("[Info] Customer \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
             );
             system_log_.Report<false, true, false>(
-                log("[Sell] Customer \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+                log("[Sell] Customer \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
             );
             system_log_.Report<false, true, false>(
-                log("[Sell] Staff \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+                log("[Sell] Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", UID, "\"(NAME: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
+                log("Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, ").")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -582,10 +582,10 @@ void Kernel::_select_(const Book::ISBN &isbn) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") selected (or created) the book \"", isbn, "\".")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") selected (or created) the book \"", isbn, "\".")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", UID, "\"(NAME: ", NAME, ") selected (or created) the book \"", isbn, "\".")
+                log("Staff \"", UID, "\"(Username: ", NAME, ") selected (or created) the book \"", isbn, "\".")
             );
             break;
         case std::size_t(User::Privilege::Manager):
@@ -678,11 +678,11 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") changed the information of the book \"", selected, "\". \
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") changed the information of the book \"", selected, "\". \
                     Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", UID, "\"(NAME: ", NAME, ") changed the information of the book \"", selected, "\". \
+                log("Staff \"", UID, "\"(Username: ", NAME, ") changed the information of the book \"", selected, "\". \
                     Changes: {ISBN = ", cISBN, ", Bookname = ", cBookname, ", Author = ", cAuthor, ", Keyword = ", cKeyword, ", Price = ", cPrice, "}.")
             );
             break;
@@ -740,13 +740,13 @@ void Kernel::_import_(const std::size_t &quantity, const std::size_t &total_cost
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(NAME: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
             );
             system_log_.Report<false, true, false>(
-                log("[Import] Staff \"", UID, "\"(NAME: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+                log("[Import] Staff \"", UID, "\"(Username: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", UID, "\"(NAME: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
+                log("Staff \"", UID, "\"(Username: ", NAME, ") imported ", std::to_string(quantity), " books(ISBN: ", selected, "), costing ", std::to_string(total_cost), " cents.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
