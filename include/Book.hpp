@@ -6,10 +6,14 @@
 #include <optional>
 #include <vector>
 #include <iomanip>
+#include <iostream>
 
 namespace Kernel { class Kernel; }
 namespace Log { class SystemLog; }
 
+using Money = unsigned __int128;
+std::istream &operator>>(std::istream &istr, Money &value);
+std::ostream &operator<<(std::ostream &ostr, Money &value);
 namespace Book {
 
 constexpr std::size_t ISBN_MaxLength = 20;
@@ -37,6 +41,8 @@ static_assert(Keyword_MaxLength == Trait_Maxlength);
 namespace Utils {
 
 std::vector<Keyword> KeywordLexer(const Keyword &keyword);
+std::string to_string(Money money);
+std::string reserve_two_decimal(Money money);
 
 } // namespace Utils
 
@@ -68,8 +74,7 @@ private:
             return pre + "." + (value < 10 ? "0" : "") + suf;
         }
         void Print(std::ostream &ostr) const {
-            ostr << std::fixed << std::setprecision(2)
-                 << isbn_ << '\t'
+            ostr << isbn_ << '\t'
                  << bookname_ << '\t'
                  << author_ << '\t'
                  << keyword_ << '\t'
@@ -147,7 +152,7 @@ public:
     void _show_(std::size_t trait_type, const Trait &trait, std::ostream &ostr);
 
     // 购买图书（返回金钱与成功状态，单位：分）
-    [[nodiscard]] std::size_t _buy_(const ISBN &isbn, std::size_t quantity);
+    [[nodiscard]] Money _buy_(const ISBN &isbn, std::size_t quantity);
 
     // 选择图书
     void _select_(const ISBN &isbn);

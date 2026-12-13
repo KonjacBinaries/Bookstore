@@ -10,7 +10,6 @@
 #include "User.hpp"
 
 #include <fstream>
-#include <ios>
 #include <string>
 
 namespace Kernel {
@@ -47,9 +46,9 @@ private:
             EventType event_; // 事件
             Book::ISBN book_;
             std::size_t quantity_; // 数量
-            std::size_t money_; // 资金量（分）
+            Money money_; // 资金量（分）
             FinanceEvent() : time_(0), event_(EventType::None), book_(), quantity_(0), money_(0) {}
-            FinanceEvent(const Utils::Time &time, EventType event, const Book::ISBN &isbn, std::size_t quantity, std::size_t money) :
+            FinanceEvent(const Utils::Time &time, EventType event, const Book::ISBN &isbn, std::size_t quantity, Money money) :
                 time_(time), event_(event), book_(isbn), quantity_(quantity), money_(money) {}
         };
         Structure::Array<FinanceEvent,
@@ -66,8 +65,8 @@ private:
             finance_log_.close();
         }
 
-        void _buy_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money);
-        void _import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money);
+        void _buy_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, Money money);
+        void _import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, Money money);
         void _show_finance_(std::size_t count, std::ostream &ostr);
         void _show_finance_(std::ostream &ostr);
         void _report_finance_(std::ostream &ostr);
@@ -118,10 +117,10 @@ public:
         }
     }
 
-    void _buy_(const Book::ISBN &isbn, std::size_t quantity, std::size_t money) {
+    void _buy_(const Book::ISBN &isbn, std::size_t quantity, Money money) {
         finance_log_._buy_(Utils::CurrentTime(), isbn, quantity, money);
     }
-    void _import_(const Book::ISBN &isbn, std::size_t quantity, std::size_t money) {
+    void _import_(const Book::ISBN &isbn, std::size_t quantity, Money money) {
         finance_log_._import_(Utils::CurrentTime(), isbn, quantity, money);
     }
     void _show_finance_(std::size_t count, std::ostream &ostr) {

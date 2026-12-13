@@ -23,10 +23,10 @@ std::string Format(Time now) {
 
 } // namespace Utils
 
-void SystemLog::FinanceLog::_buy_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money) {
+void SystemLog::FinanceLog::_buy_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, Money money) {
     finance_.Insert(FinanceEvent(time, EventType::BuyBook, isbn, quantity, money));
 }
-void SystemLog::FinanceLog::_import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, std::size_t money) {
+void SystemLog::FinanceLog::_import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, Money money) {
     finance_.Insert(FinanceEvent(time, EventType::ImportBook, isbn, quantity, money));
 }
 void ERR(const std::size_t &ERROR_CODE) {
@@ -46,25 +46,24 @@ void SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr
     if (count > finance_.Size()) {
         ERR(0);
     }
-    std::tuple<std::size_t, std::size_t> arglist{0, 0};
+    std::tuple<Money, Money> arglist{0, 0};
     finance_.Process(finance_.Size() - count, finance_.Size() - 1, [](const FinanceEvent &trade, void *arglist)->void {
-        std::tuple<std::size_t, std::size_t> &temp = *reinterpret_cast<std::tuple<std::size_t, std::size_t> *>(arglist);
+        std::tuple<Money, Money> &temp = *reinterpret_cast<std::tuple<Money, Money> *>(arglist);
         if (trade.event_ == EventType::BuyBook) {
             std::get<0>(temp) += trade.money_;
         } else if (trade.event_ == EventType::ImportBook) {
             std::get<1>(temp) += trade.money_;
         }
     }, &arglist);
-    ostr << std::fixed << std::setprecision(2)
-         << "+ " << reserve_two_decimal(std::get<0>(arglist))
-         << " - " << reserve_two_decimal(std::get<1>(arglist))
+    ostr << "+ " << Book::Utils::reserve_two_decimal(std::get<0>(arglist))
+         << " - " << Book::Utils::reserve_two_decimal(std::get<1>(arglist))
          << '\n';
 }
 void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
-    std::tuple<std::size_t, std::size_t> arglist{0, 0};
+    std::tuple<Money, Money> arglist{0, 0};
     if (finance_.Size() > 0) {
         finance_.Process(0, finance_.Size() - 1, [](const FinanceEvent &trade, void *arglist)->void {
-            std::tuple<std::size_t, std::size_t> &temp = *reinterpret_cast<std::tuple<std::size_t, std::size_t> *>(arglist);
+            std::tuple<Money, Money> &temp = *reinterpret_cast<std::tuple<Money, Money> *>(arglist);
             if (trade.event_ == EventType::BuyBook) {
                 std::get<0>(temp) += trade.money_;
             } else if (trade.event_ == EventType::ImportBook) {
@@ -72,9 +71,8 @@ void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
             }
         }, &arglist);
     }
-    ostr << std::fixed << std::setprecision(2)
-         << "+ " << reserve_two_decimal(std::get<0>(arglist))
-         << " - " << reserve_two_decimal(std::get<1>(arglist))
+    ostr << "+ " << Book::Utils::reserve_two_decimal(std::get<0>(arglist))
+         << " - " << Book::Utils::reserve_two_decimal(std::get<1>(arglist))
          << '\n';
     return;
 }

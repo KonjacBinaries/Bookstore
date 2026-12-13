@@ -507,7 +507,7 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
         );
         Invalid;
     }
-    std::size_t money = 0;
+    Money money = 0;
     try {
         money = book_._buy_(isbn, quantity);
     } catch (std::size_t error_code) {
@@ -539,29 +539,29 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
     switch (std::size_t(current_user_.privilege_)) {
         case std::size_t(User::Privilege::Customer):
             system_log_.Report<true, false, false>(
-                log("[Info] Customer \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("[Info] Customer \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             system_log_.Report<false, true, false>(
-                log("[Sell] Customer \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("[Sell] Customer \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             break;
         case std::size_t(User::Privilege::Staff):
             system_log_.Report<true, false, false>(
-                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("[Info] Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             system_log_.Report<false, true, false>(
-                log("[Sell] Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("[Sell] Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             system_log_.Report<false, false, true>(
-                log("Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("Staff \"", UID, "\"(Username: ", NAME, ") bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             break;
         case std::size_t(User::Privilege::Manager):
             system_log_.Report<true, false, false>(
-                log("[Info] The shop manager bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("[Info] The shop manager bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             system_log_.Report<false, true, false>(
-                log("[Sell] The shop manager bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", std::to_string(money), " cents.")
+                log("[Sell] The shop manager bought ", std::to_string(quantity), " books(ISBN: ", isbn, "), paying ", Book::Utils::to_string(money), " cents.")
             );
             break;
         default:
@@ -572,7 +572,7 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
     }
 
     system_log_._buy_(isbn, quantity, money);
-    shell_->ostr_ << reserve_two_decimal(money) << '\n';
+    shell_->ostr_ << Book::Utils::reserve_two_decimal(money) << '\n';
 }
 void Kernel::_select_(const Book::ISBN &isbn) {
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {

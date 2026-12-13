@@ -1,11 +1,35 @@
 #include "Book.hpp"
 
+#include <string>
 #include <tuple>
+#include <cctype>
+#include <cstdio>
 
 namespace Kernel {
     class Kernel;
 } // namespace Kernel
 
+std::istream &operator>>(std::istream &istr, Money &value) {
+    value = 0;
+    char c = 'c';
+    while (!isdigit(c)) {
+        istr.get(c);
+    }
+    while (isdigit(c)) {
+        value = (value << 3) + (value << 1) + (c ^ 48);
+        istr.get(c);
+    }
+    return istr;
+}
+std::ostream &operator<<(std::ostream &ostr, Money &value) {
+    if (value >= Money(10)) {
+        Money pv = value / Money(10);
+        ostr << pv;
+        value -= pv * Money(10);
+    }
+    ostr.put(value | 48);
+    return ostr;
+}
 namespace Book {
 
 namespace Utils {
@@ -26,6 +50,22 @@ std::vector<Keyword> KeywordLexer(const Keyword &keyword) {
         }
     }
     return temp;
+}
+std::string to_string(Money money) {
+    std::string temp = "";
+    if (money >= 10) {
+        Money pv = money / 10;
+        temp += to_string(pv);
+        money -= pv * 10;
+    }
+    temp.push_back(money | 48);
+    return temp;
+}
+std::string reserve_two_decimal(Money money) {
+    std::string pre = Utils::to_string(money / Money(100));
+    money %= Money(100);
+    std::string suf = Utils::to_string(money);
+    return pre + "." + (money < 10 ? "0" : "") + suf;
 }
 
 } // namespace Utils
@@ -75,7 +115,7 @@ void ERR(const std::size_t &ERROR_CODE) {
     throw ERROR_CODE;
 }
 
-std::size_t Book::_buy_(const ISBN &isbn, std::size_t quantity) {
+Money Book::_buy_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     // 没有这本书
     if (!book_.Find(isbn, temp)) {
@@ -89,7 +129,7 @@ std::size_t Book::_buy_(const ISBN &isbn, std::size_t quantity) {
 
     temp.stock_ -= quantity;
     book_.Modify(isbn, temp);
-    return quantity * temp.price_;
+    return Money(quantity) * Money(temp.price_);
 }
 
 // Book层面只需要作出这一点操作即可
