@@ -1,6 +1,7 @@
 #include "Shell.hpp"
 
 #include <cctype>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <sstream>
@@ -235,7 +236,7 @@ Book::Keyword Keyword(const std::string &str) {
     return Book::Keyword(str);
 }
 
-std::size_t Quantity(const std::string &str) {
+std::size_t Integer(const std::string &str) {
     if (str.size() > 10) {
         Invalid;
     }
@@ -248,8 +249,7 @@ std::size_t Quantity(const std::string &str) {
     }
     return res;
 }
-// 与Money(__int128)相对，是数额比较小的金钱，需要转化为分
-std::size_t SmallMoney(std::string str) {
+std::size_t Decimal(std::string str) {
     if (str.size() > 13) {
         Invalid;
     }
@@ -337,32 +337,183 @@ void Shell::_delete_(const TokenStream &command) {
     kernel_->_delete_(UserID(command[0]));
 }
 
+std::pair<std::string, std::string> Split(std::string parameter) {
+    if (parameter[0] != '-') {
+        Invalid;
+    }
+    bool is_eq = false;
+    std::string first_str{};
+    std::size_t i = 1;
+    for (; i < parameter.size(); ++i) {
+        if (parameter[i] == '=') {
+            is_eq = true;
+            break;
+        }
+        first_str.push_back(parameter[i]);
+    }
+    if (!is_eq) {
+        Invalid;
+    }
+    if (first_str.empty()) {
+        Invalid;
+    }
+    // 现在，i指向等号
+    std::string second_str{};
+    if (first_str == "ISBN" || first_str == "price") {
+        for (++i; i < parameter.size(); ++i) {
+            second_str.push_back(parameter[i]);
+        }
+    } else if (first_str == "name" || first_str == "author" || first_str == "keyword") {
+        ++i;
+        if (i >= parameter.size()) {
+            Invalid;
+        }
+        if (parameter[i] != '\"') {
+            Invalid;
+        }
+        for (++i; i < parameter.size(); ++i) {
+            if (i + 1 != parameter.size()) {
+                second_str.push_back(parameter[i]);
+            } else {
+                if (parameter[i] != '\"') {
+                    Invalid;
+                }
+            }
+        }
+    } else {
+        Invalid;
+    }
+    if (second_str.empty()) {
+        Invalid;
+    }
+    return std::make_pair(first_str, second_str);
+}
 void Shell::_show_(const TokenStream &command) {
-
+    std::pair<std::string, std::string> parameter;
+    switch (command.size()) {
+        case 0:
+            kernel_->_show_(std::nullopt, std::nullopt, std::nullopt, std::nullopt);
+            break;
+        case 1:
+            parameter = Split(command[0]);
+            if (parameter.first == "ISBN") {
+                kernel_->_show_(ISBN(parameter.second),
+                                std::nullopt, 
+                                std::nullopt, 
+                                std::nullopt);
+            } else if (parameter.first == "name") {
+                kernel_->_show_(std::nullopt,
+                                Bookname(parameter.second), 
+                                std::nullopt, 
+                                std::nullopt);
+            } else if (parameter.first == "author") {
+                kernel_->_show_(std::nullopt, 
+                                std::nullopt, 
+                                Author(parameter.second), 
+                                std::nullopt);
+            } else if (parameter.first == "keyword") {
+                kernel_->_show_(std::nullopt, 
+                                std::nullopt, 
+                                std::nullopt, 
+                                Keyword(parameter.second));
+            } else {
+                Invalid;
+            }
+            break;
+        default:
+            Invalid;
+    }
 }
 void Shell::_buy_(const TokenStream &command) {
-
+    if (command.size() != 2) {
+        Invalid;
+    }
+    kernel_->_buy_(ISBN(command[0]), Integer(command[1]));
 }
 void Shell::_select_(const TokenStream &command) {
-
+    if (command.size() != 1) {
+        Invalid;
+    }
+    kernel_->_select_(ISBN(command[0]));
 }
 void Shell::_modify_(const TokenStream &command) {
-
+    if (command.empty()) {
+        Invalid;
+    }
+    std::optional<Book::ISBN> isbn = std::nullopt;
+    std::optional<Book::Bookname> bookname = std::nullopt;
+    std::optional<Book::Author> author = std::nullopt;
+    std::optional<Book::Keyword> keyword = std::nullopt;
+    std::optional<std::size_t> price = std::nullopt;
+    for (auto str : command) {
+        auto parameter = Split(str);
+        if (parameter.first == "ISBN") {
+            if (isbn.has_value()) {
+                Invalid;
+            }
+            isbn = ISBN(parameter.second);
+        } else if (parameter.first == "name") {
+            if (bookname.has_value()) {
+                Invalid;
+            }
+            bookname = Bookname(parameter.second);
+        } else if (parameter.first == "author") {
+            if (author.has_value()) {
+                Invalid;
+            }
+            author = Author(parameter.second);
+        } else if (parameter.first == "keyword") {
+            if (keyword.has_value()) {
+                Invalid;
+            }
+            keyword = Keyword(parameter.second);
+        } else if (parameter.first == "price") {
+            if (price.has_value()) {
+                Invalid;
+            }
+            price = Decimal(parameter.second);
+        } else {
+            Invalid;
+        }
+    }
+    kernel_->_modify_(isbn, bookname, author, keyword, price);
 }
 void Shell::_import_(const TokenStream &command) {
-
+    if (command.size() != 2) {
+        Invalid;
+    }
+    kernel_->_import_(Integer(command[0]), Decimal(command[1]));
 }
 
 void Shell::_show_finance_(const TokenStream &command) {
-
+    switch (command.size()) {
+        case 0:
+            kernel_->_show_finance_();
+            break;
+        case 1:
+            kernel_->_show_finance_(Integer(command[0]));
+            break;
+        default:
+            Invalid;
+    }
 }
 void Shell::_log_(const TokenStream &command) {
-
+    if (command.size()) {
+        Invalid;
+    }
+    kernel_->_log_();
 }
 void Shell::_report_finance_(const TokenStream &command) {
-
+    if (command.size()) {
+        Invalid;
+    }
+    kernel_->_report_finance_();
 }
 void Shell::_report_employee_(const TokenStream &command) {
-
+    if (command.size()) {
+        Invalid;
+    }
+    kernel_->_report_employee_();
 }
+
 } // namespace Shell
