@@ -322,14 +322,14 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
         current_user_.password_ = new_password; // 特别注意改当前用户密码的情况
     }
 }
-void Kernel::_useradd_(const User::UserID &userid, const User::Password &password, const std::size_t &privilege, const User::Username &username) {
-    if ((privilege != 1) && (privilege != 3) && (privilege != 7)) {
+void Kernel::_useradd_(const User::UserID &userid, const User::Password &password, const User::Privilege &privilege, const User::Username &username) {
+    if (privilege == User::Privilege::Guest) {
         system_log_.Report<true, false, false>(
             log("[Warn] The new user's privilege is invalid.")
         );
         Invalid;
     }
-    if (std::size_t(GetPrivilege()) <= privilege) {
+    if (std::size_t(GetPrivilege()) <= std::size_t(privilege)) {
         system_log_.Report<true, false, false>(
             log("[Warn] Current user does not have enough privilege.")
         );

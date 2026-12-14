@@ -68,7 +68,7 @@ public:
     void _register_(const User::UserID &userid, const User::Password &password, const User::Username &username);
     void _passwd_(const User::UserID &userid, const User::Password &new_password);
     void _passwd_(const User::UserID &userid, const User::Password &current_password, const User::Password &new_password);
-    void _useradd_(const User::UserID &userid, const User::Password &password, const std::size_t &privilege, const User::Username &username);
+    void _useradd_(const User::UserID &userid, const User::Password &password, const User::Privilege &privilege, const User::Username &username);
     void _delete_(const User::UserID &userid);
 
     void _show_(const std::optional<Book::ISBN> &isbn,

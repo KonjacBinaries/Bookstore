@@ -1,8 +1,11 @@
 #include "Shell.hpp"
 
-#include <iterator>
+#include <cctype>
+#include <set>
 #include <stdexcept>
 #include <sstream>
+#include "Book.hpp"
+#include "User.hpp"
 
 #define Invalid throw std::runtime_error("Invalid")
 namespace Shell {
@@ -107,14 +110,207 @@ void Shell::Execute(std::pair<Token, TokenStream> command) {
     Invalid; // 未知命令
 }
 
-void Shell::_su_(const TokenStream &command) {
+User::UserID UserID(const std::string &str) {
+    if (str.size() > User::UserID_MaxLength) {
+        Invalid; // 长度过长
+    }
+    for (auto ch : str) {
+        if (std::isdigit(ch)) {
+            continue; // 数字合法
+        }
+        if (ch == '_') {
+            continue; // 下划线合法
+        }
+        if ('a' <= ch && ch <= 'z') {
+            continue; // 小写字母合法
+        }
+        if ('A' <= ch && ch <= 'Z') {
+            continue; // 大写字母合法
+        }
+        Invalid; // 不合法
+    }
+    return User::UserID(str);
+}
+User::Password Password(const std::string &str) {
+    if (str.size() > User::Password_MaxLength) {
+        Invalid; // 长度过长
+    }
+    for (auto ch : str) {
+        if (std::isdigit(ch)) {
+            continue; // 数字合法
+        }
+        if (ch == '_') {
+            continue; // 下划线合法
+        }
+        if ('a' <= ch && ch <= 'z') {
+            continue; // 小写字母合法
+        }
+        if ('A' <= ch && ch <= 'Z') {
+            continue; // 大写字母合法
+        }
+        Invalid; // 不合法
+    }
+    return User::Password(str);
+}
+User::Username Username(const std::string &str) {
+    if (str.size() > User::Username_MaxLength) {
+        Invalid; // 长度过长
+    }
+    // 不可见字符都会被getline视为分隔符而切割
+    return User::Username(str);
+}
+User::Privilege Privilege(const std::string &str) {
+    if (str.size() != 1) {
+        Invalid;
+    }
+    switch (str[0]) {
+        case '0' :
+            return User::Privilege::Guest;
+        case '1' :
+            return User::Privilege::Customer;
+        case '3' :
+            return User::Privilege::Staff;
+        case '7' :
+            return User::Privilege::Manager;
+        default:
+            Invalid;
+    }
+}
 
+Book::ISBN ISBN(const std::string &str) {
+    if (str.size() > Book::ISBN_MaxLength) {
+        Invalid; // 长度过长
+    }
+    // 不可见字符都会被getline视为分隔符而切割
+    return Book::ISBN(str);
+}
+Book::Bookname Bookname(const std::string &str) {
+    if (str.size() > Book::Bookname_MaxLength) {
+        Invalid; // 长度过长
+    }
+    for (auto ch : str) {
+        if (ch == '\"') {
+            Invalid;
+        }
+    }
+    return Book::Bookname(str);
+}
+Book::Author Author(const std::string &str) {
+    if (str.size() > Book::Author_MaxLength) {
+        Invalid; // 长度过长
+    }
+    for (auto ch : str) {
+        if (ch == '\"') {
+            Invalid;
+        }
+    }
+    return Book::Author(str);
+}
+Book::Keyword Keyword(const std::string &str) {
+    if (str.size() > Book::Keyword_MaxLength) {
+        Invalid; // 长度过长
+    }
+    for (auto ch : str) {
+        if (ch == '\"') {
+            Invalid;
+        }
+    }
+    std::set<std::string> is_appeared{};
+    std::string cpy{}, tempstr{};
+    cpy = str + '|';
+    for (auto ch : cpy) {
+        if (ch == '|') {
+            if (tempstr.empty()) {
+                Invalid; // 内容为空
+            }
+            if (is_appeared.find(tempstr) != is_appeared.end()) {
+                Invalid; // 重复内容
+            }
+            is_appeared.insert(tempstr);
+            tempstr.clear();
+        } else {
+            tempstr.push_back(ch);
+        }
+    }
+    return Book::Keyword(str);
+}
+
+std::size_t Quantity(const std::string &str) {
+    if (str.size() > 10) {
+        Invalid;
+    }
+    std::size_t res = 0;
+    for (auto ch : str) {
+        if (!isdigit(ch)) {
+            Invalid;
+        }
+        res = res * 10 + (ch ^ 48);
+    }
+    return res;
+}
+// 与Money(__int128)相对，是数额比较小的金钱，需要转化为分
+std::size_t SmallMoney(std::string str) {
+    if (str.size() > 13) {
+        Invalid;
+    }
+    bool is_decimal = false;
+    for (std::size_t i = 0; i < str.size(); ++i) {
+        if (str[i] == '.') {
+            if (is_decimal) {
+                Invalid; // 重复输入小数点
+            }
+            is_decimal = true; // 小数点出现
+            if ((i == 0) || (i + 1 == str.size())) {
+                Invalid; // 不允许.01或者10.这样的数据
+            }
+            switch (str.size() - i) {
+                case 2 : // 一位小数
+                    str.push_back('0'); // 补齐
+                    break;
+                case 3 : // 两位小数
+                    break;
+                default:
+                    Invalid; // 其他位数的小数
+            }
+            continue;
+        }
+        if (!std::isdigit(str[i])) {
+            Invalid; // 小数点以外的非数字字符
+        }
+    }
+    std::size_t res = 0;
+    for (auto ch : str) {
+        if (!isdigit(ch)) {
+            continue; // 这是唯一的小数点
+        }
+        res = res * 10 + (ch ^ 48);
+    }
+    return res;
+}
+
+void Shell::_su_(const TokenStream &command) {
+    switch (command.size()) {
+        case 1:
+            kernel_->_su_(UserID(command[0]));
+            break;
+        case 2:
+            kernel_->_su_(UserID(command[0]), Password(command[1]));
+            break;
+        default:
+            Invalid;
+    }
 }
 void Shell::_logout_(const TokenStream &command) {
-
+    if (command.size()) {
+        Invalid; // 多余参数
+    }
+    kernel_->_logout_();
 }
 void Shell::_register_(const TokenStream &command) {
-
+    if (command.size() != 3) {
+        Invalid;
+    }
+    kernel_->_register_(UserID(command[0]), Password(command[1]), Username(command[2]));
 }
 void Shell::_passwd_(const TokenStream &command) {
 
@@ -152,6 +348,6 @@ void Shell::_report_finance_(const TokenStream &command) {
 
 }
 void Shell::_report_employee_(const TokenStream &command) {
-    
+
 }
 } // namespace Shell
