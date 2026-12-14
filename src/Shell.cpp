@@ -12,6 +12,11 @@
 namespace Shell {
 
 std::optional<std::pair<Token, TokenStream> > Shell::Lexer(const std::string &command) {
+    for (auto ch : command) {
+        if (ch < '\x20' || ch > '\x7e') { // 不可见字符
+            Invalid;
+        }
+    }
     std::istringstream istr(command);
     Token cname{}, token{};
     TokenStream ctks{};
