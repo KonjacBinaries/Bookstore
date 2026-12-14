@@ -247,6 +247,9 @@ std::size_t Integer(const std::string &str) {
         }
         res = res * 10 + (ch ^ 48);
     }
+    if (res > 2147483647) {
+        Invalid;
+    }
     return res;
 }
 std::size_t Decimal(std::string str) {
