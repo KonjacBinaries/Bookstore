@@ -278,6 +278,9 @@ std::size_t Decimal(std::string str) {
             Invalid; // 小数点以外的非数字字符
         }
     }
+    if (!is_decimal) { // 0位小数
+        str += "00";
+    }
     std::size_t res = 0;
     for (auto ch : str) {
         if (!isdigit(ch)) {
