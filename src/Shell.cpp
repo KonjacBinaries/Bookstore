@@ -13,7 +13,12 @@ namespace Shell {
 
 std::optional<std::pair<Token, TokenStream> > Shell::Lexer(std::string command) {
     for (auto ch : command) {
-        if (ch < '\x20' || ch > '\x7e') { // 不可见字符
+        // 0x20 ~ 0x7e 是所有的、可打印的ASCLL字符
+        // 0x20 ~ 0x7e 以外的字符都不是可打印的ASCLL字符
+        // 0x20是空格，虽然不可见，但是可打印
+        // 0x09是Tab，0x0a是换行，0x0d是回车。它们属于控制字符，不是可打印字符
+        // 0x7f是Del，也是控制字符
+        if (ch < '\x20' || ch > '\x7e') { // 不可打印字符
             Invalid;
         }
     }
