@@ -1,12 +1,12 @@
 #include "Shell.hpp"
+#include "Book.hpp"
+#include "User.hpp"
 
 #include <cctype>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <sstream>
-#include "Book.hpp"
-#include "User.hpp"
 
 #define Invalid throw std::runtime_error("Invalid")
 namespace Shell {
