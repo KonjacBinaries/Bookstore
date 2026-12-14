@@ -415,10 +415,14 @@ void Shell::_show_(const TokenStream &command) {
                                 Author(parameter.second), 
                                 std::nullopt);
             } else if (parameter.first == "keyword") {
+                Book::Keyword temp = Keyword(parameter.second);
+                if (Book::Utils::KeywordLexer(temp).size() != 1) {
+                    Invalid;
+                }
                 kernel_->_show_(std::nullopt, 
                                 std::nullopt, 
                                 std::nullopt, 
-                                Keyword(parameter.second));
+                                temp);
             } else {
                 Invalid;
             }
