@@ -46,9 +46,7 @@ public:
     Shell(std::istream &istr, std::ostream &ostr) :
         kernel_(nullptr),
         istr_(istr),
-        ostr_(ostr) {
-
-    }
+        ostr_(ostr) {}
     ~Shell() = default;
 
     // 调用者需要保证Shell已经与Kernel链接
