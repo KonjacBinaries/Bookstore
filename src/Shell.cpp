@@ -11,7 +11,7 @@
 #define Invalid throw std::runtime_error("Invalid")
 namespace Shell {
 
-std::optional<std::pair<Token, TokenStream> > Shell::Lexer(const std::string &command) {
+std::optional<std::pair<Token, TokenStream> > Shell::Lexer(std::string command) {
     for (auto ch : command) {
         if (ch < '\x20' || ch > '\x7e') { // 不可见字符
             Invalid;

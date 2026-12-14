@@ -22,7 +22,7 @@ private:
     std::ostream &ostr_;
     bool run_;
 
-    std::optional<std::pair<Token, TokenStream> > Lexer(const std::string &command);
+    std::optional<std::pair<Token, TokenStream> > Lexer(std::string command);
     void Execute(std::pair<Token, TokenStream> command);
 
     void _su_(const TokenStream &command);
@@ -56,17 +56,31 @@ public:
         kernel_ = &kernel;
     }
 
+    bool GetLine(std::istream &istr, std::string &str) {
+        if (istr.eof() || istr.bad() || istr.fail()) {
+            return false;
+        }
+        str = "";
+        char ch;
+        while (istr.get(ch)) {
+            if (ch == '\r' || ch == '\n') {
+                return true; // 返回换行符
+            }
+            str.push_back(ch);
+        }
+        return true;
+    }
     void Run() {
         run_ = true;
         std::string str;
-        while (run_ && (std::getline(istr_, str))) {
-            auto tks = Lexer(str);
-            if (tks.has_value()) {
-                try {
+        while (run_ && GetLine(istr_, str)) {
+            try {
+                auto tks = Lexer(str);
+                if (tks.has_value()) {
                     Execute(tks.value());
-                } catch (...) {
-                    ostr_ << "Invalid\n";
                 }
+            } catch (...) {
+                ostr_ << "Invalid\n";
             }
         }
     }
