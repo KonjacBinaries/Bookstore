@@ -313,13 +313,28 @@ void Shell::_register_(const TokenStream &command) {
     kernel_->_register_(UserID(command[0]), Password(command[1]), Username(command[2]));
 }
 void Shell::_passwd_(const TokenStream &command) {
-
+    switch (command.size()) {
+        case 2:
+            kernel_->_passwd_(UserID(command[0]), Password(command[1]));
+            break;
+        case 3:
+            kernel_->_passwd_(UserID(command[0]), Password(command[1]), Password(command[2]));
+            break;
+        default:
+            Invalid;
+    }
 }
 void Shell::_useradd_(const TokenStream &command) {
-
+    if (command.size() != 4) {
+        Invalid;
+    }
+    kernel_->_useradd_(UserID(command[0]), Password(command[1]), Privilege(command[2]), Username(command[3]));
 }
 void Shell::_delete_(const TokenStream &command) {
-
+    if (command.size() != 1) {
+        Invalid;
+    }
+    kernel_->_delete_(UserID(command[0]));
 }
 
 void Shell::_show_(const TokenStream &command) {

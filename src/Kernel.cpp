@@ -183,7 +183,7 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
         switch (error_code) {
             case 0 :
                 system_log_.Report<true, false, false>(
-                    log("[Warn] Invalid insertion: the UID already exists.")
+                    log("[Warn] Invalid insertion: the UID \"", userid, "\" already exists.")
                 );
                 break;
             default:
@@ -199,6 +199,9 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
         );
         Invalid;
     }
+    system_log_.Report<true, false, false>(
+        log("[Info] The account \"", userid, "\"(Username: ", username, ") is registered successfully.")
+    );
 }
 void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_password) {
     if (GetPrivilege() == User::Privilege::Guest) {
