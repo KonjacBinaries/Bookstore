@@ -1,5 +1,7 @@
 #include "Log.hpp"
 
+#include <iostream>
+#include <string>
 #include <tuple>
 #include <iomanip>
 #include <ctime>
@@ -78,13 +80,49 @@ void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
 }
 
 void SystemLog::FinanceLog::_report_finance_(std::ostream &ostr) {
-    ostr << "功能开发中...\n";
+    finance_log_.flush(); // 落盘
+    std::ifstream input(file_finance_log_); // 读入流
+    std::ofstream output(output_finance_log_path_); // 输出流
+    
+    std::string line;
+    output << "< Finance Reports >\n";
+    while (std::getline(input, line)) {
+        output << line << '\n';
+    }
+    output.close();
+    input.close();
+
+    ostr << "Finance report has been written to <" << output_finance_log_path_ << ">.\n";
 }
 void SystemLog::StaffLog::_report_employee_(std::ostream &ostr) {
-    ostr << "功能开发中...\n";
+    staff_log_.flush(); // 落盘
+    std::ifstream input(file_staff_log_); // 读入流
+    std::ofstream output(output_staff_log_path_); // 输出流
+    
+    std::string line;
+    output << "< Staff Reports >\n";
+    while (std::getline(input, line)) {
+        output << line << '\n';
+    }
+    output.close();
+    input.close();
+
+    ostr << "Staff report has been written to <" << output_staff_log_path_ << ">.\n";
 }
 void SystemLog::_log_(std::ostream &ostr) {
-    ostr << "功能开发中...\n";
+    system_log_.flush(); // 落盘
+    std::ifstream input(file_system_log_); // 读入流
+    std::ofstream output(output_system_log_path_); // 输出流
+    
+    std::string line;
+    output << "< System Logs >\n";
+    while (std::getline(input, line)) {
+        output << line << '\n';
+    }
+    output.close();
+    input.close();
+
+    ostr << "System log has been written to <" << output_system_log_path_ << ">.\n";
 }
 
 }

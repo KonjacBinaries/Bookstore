@@ -9,6 +9,7 @@
 #include "Book.hpp"
 #include "User.hpp"
 
+#include <filesystem>
 #include <fstream>
 #include <string>
 
@@ -29,10 +30,17 @@ std::string Format(Time now);
 
 } // namespace Utils
 
+const std::filesystem::path directory_system_ = "system";
+const std::filesystem::path file_system_log_ = "system.log";
+
+const std::filesystem::path directory_report_ = "reports";
+const std::filesystem::path file_finance_log_ = "finance.log";
+const std::filesystem::path file_staff_log_ = "staff.log";
+
 class SystemLog {
     friend Kernel::Kernel;
 private:
-
+    
     // 财务日志
     class FinanceLog {
     private:
@@ -57,9 +65,11 @@ private:
                          Structure::DefaultBlockCapacity,
                          Structure::DefaultCacheCapacity> finance_;
         std::ofstream finance_log_;
+
+        const std::filesystem::path output_finance_log_path_ = directory_report_ / file_finance_log_;
     public:
         FinanceLog() : finance_() {
-            finance_log_.open("finance.log", std::ios::app);
+            finance_log_.open(file_finance_log_, std::ios::app);
         }
         ~FinanceLog() {
             finance_log_.close();
@@ -80,9 +90,11 @@ private:
     // 员工工作日志
     class StaffLog {
         std::ofstream staff_log_;
+
+        const std::filesystem::path output_staff_log_path_ = directory_report_ / file_staff_log_;
     public:
         StaffLog() {
-            staff_log_.open("staff.log", std::ios::app);
+            staff_log_.open(file_staff_log_, std::ios::app);
         }
         ~StaffLog() {
             staff_log_.close();
@@ -97,9 +109,13 @@ private:
     }staff_log_;
     
     std::ofstream system_log_;
+
+    const std::filesystem::path output_system_log_path_ = directory_system_ / file_system_log_;
 public:
     SystemLog() : finance_log_(), staff_log_() {
-        system_log_.open("system.log", std::ios::app);
+        std::filesystem::create_directories(directory_system_);
+        std::filesystem::create_directories(directory_report_);
+        system_log_.open(file_system_log_, std::ios::app);
     }
     ~SystemLog() {
         system_log_.close();
