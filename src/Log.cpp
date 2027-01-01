@@ -1,11 +1,13 @@
 #include "Log.hpp"
 
+#include <ctime>
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <tuple>
-#include <iomanip>
-#include <ctime>
-#include <sstream>
+
+#define THROW_ERROR(x) throw x
 
 // 系统总体日志
 namespace Log {
@@ -23,16 +25,15 @@ std::string Format(Time now) {
     return temp.str();
 }
 
-} // namespace Utils
+}  // namespace Utils
 
-void SystemLog::FinanceLog::_buy_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, Money money) {
+void SystemLog::FinanceLog::_buy_(const Utils::Time &time, const Book::ISBN &isbn,
+                                  std::size_t quantity, Money money) {
     finance_.Insert(FinanceEvent(time, EventType::BuyBook, isbn, quantity, money));
 }
-void SystemLog::FinanceLog::_import_(const Utils::Time &time, const Book::ISBN &isbn, std::size_t quantity, Money money) {
+void SystemLog::FinanceLog::_import_(const Utils::Time &time, const Book::ISBN &isbn,
+                                     std::size_t quantity, Money money) {
     finance_.Insert(FinanceEvent(time, EventType::ImportBook, isbn, quantity, money));
-}
-void ERR(const std::size_t &ERROR_CODE) {
-    throw ERROR_CODE;
 }
 std::string reserve_two_decimal(std::size_t value) {
     std::string pre = std::to_string(value / (std::size_t(100)));
@@ -46,44 +47,49 @@ void SystemLog::FinanceLog::_show_finance_(std::size_t count, std::ostream &ostr
         return;
     }
     if (count > finance_.Size()) {
-        ERR(0);
+        THROW_ERROR(0);
     }
     std::tuple<Money, Money> arglist{0, 0};
-    finance_.Process(finance_.Size() - count, finance_.Size() - 1, [](const FinanceEvent &trade, void *arglist)->void {
-        std::tuple<Money, Money> &temp = *reinterpret_cast<std::tuple<Money, Money> *>(arglist);
-        if (trade.event_ == EventType::BuyBook) {
-            std::get<0>(temp) += trade.money_;
-        } else if (trade.event_ == EventType::ImportBook) {
-            std::get<1>(temp) += trade.money_;
-        }
-    }, &arglist);
-    ostr << "+ " << Book::Utils::reserve_two_decimal(std::get<0>(arglist))
-         << " - " << Book::Utils::reserve_two_decimal(std::get<1>(arglist))
-         << '\n';
-}
-void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
-    std::tuple<Money, Money> arglist{0, 0};
-    if (finance_.Size() > 0) {
-        finance_.Process(0, finance_.Size() - 1, [](const FinanceEvent &trade, void *arglist)->void {
+    finance_.Process(
+        finance_.Size() - count, finance_.Size() - 1,
+        [](const FinanceEvent &trade, void *arglist) -> void {
             std::tuple<Money, Money> &temp = *reinterpret_cast<std::tuple<Money, Money> *>(arglist);
             if (trade.event_ == EventType::BuyBook) {
                 std::get<0>(temp) += trade.money_;
             } else if (trade.event_ == EventType::ImportBook) {
                 std::get<1>(temp) += trade.money_;
             }
-        }, &arglist);
+        },
+        &arglist);
+    ostr << "+ " << Book::Utils::reserve_two_decimal(std::get<0>(arglist)) << " - "
+         << Book::Utils::reserve_two_decimal(std::get<1>(arglist)) << '\n';
+}
+void SystemLog::FinanceLog::_show_finance_(std::ostream &ostr) {
+    std::tuple<Money, Money> arglist{0, 0};
+    if (finance_.Size() > 0) {
+        finance_.Process(
+            0, finance_.Size() - 1,
+            [](const FinanceEvent &trade, void *arglist) -> void {
+                std::tuple<Money, Money> &temp =
+                    *reinterpret_cast<std::tuple<Money, Money> *>(arglist);
+                if (trade.event_ == EventType::BuyBook) {
+                    std::get<0>(temp) += trade.money_;
+                } else if (trade.event_ == EventType::ImportBook) {
+                    std::get<1>(temp) += trade.money_;
+                }
+            },
+            &arglist);
     }
-    ostr << "+ " << Book::Utils::reserve_two_decimal(std::get<0>(arglist))
-         << " - " << Book::Utils::reserve_two_decimal(std::get<1>(arglist))
-         << '\n';
+    ostr << "+ " << Book::Utils::reserve_two_decimal(std::get<0>(arglist)) << " - "
+         << Book::Utils::reserve_two_decimal(std::get<1>(arglist)) << '\n';
     return;
 }
 
 void SystemLog::FinanceLog::_report_finance_(std::ostream &ostr) {
-    finance_log_.flush(); // 落盘
-    std::ifstream input(file_finance_log_); // 读入流
-    std::ofstream output(output_finance_log_path_); // 输出流
-    
+    finance_log_.flush();                            // 落盘
+    std::ifstream input(file_finance_log_);          // 读入流
+    std::ofstream output(output_finance_log_path_);  // 输出流
+
     std::string line;
     output << "< Finance Reports >\n";
     while (std::getline(input, line)) {
@@ -95,10 +101,10 @@ void SystemLog::FinanceLog::_report_finance_(std::ostream &ostr) {
     ostr << "Finance report has been written to <" << output_finance_log_path_ << ">.\n";
 }
 void SystemLog::StaffLog::_report_employee_(std::ostream &ostr) {
-    staff_log_.flush(); // 落盘
-    std::ifstream input(file_staff_log_); // 读入流
-    std::ofstream output(output_staff_log_path_); // 输出流
-    
+    staff_log_.flush();                            // 落盘
+    std::ifstream input(file_staff_log_);          // 读入流
+    std::ofstream output(output_staff_log_path_);  // 输出流
+
     std::string line;
     output << "< Staff Reports >\n";
     while (std::getline(input, line)) {
@@ -110,10 +116,10 @@ void SystemLog::StaffLog::_report_employee_(std::ostream &ostr) {
     ostr << "Staff report has been written to <" << output_staff_log_path_ << ">.\n";
 }
 void SystemLog::_log_(std::ostream &ostr) {
-    system_log_.flush(); // 落盘
-    std::ifstream input(file_system_log_); // 读入流
-    std::ofstream output(output_system_log_path_); // 输出流
-    
+    system_log_.flush();                            // 落盘
+    std::ifstream input(file_system_log_);          // 读入流
+    std::ofstream output(output_system_log_path_);  // 输出流
+
     std::string line;
     output << "< System Logs >\n";
     while (std::getline(input, line)) {
@@ -125,4 +131,4 @@ void SystemLog::_log_(std::ostream &ostr) {
     ostr << "System log has been written to <" << output_system_log_path_ << ">.\n";
 }
 
-}
+}  // namespace Log

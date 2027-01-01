@@ -1,22 +1,24 @@
 #pragma once
 
+#include <set>
+#include <vector>
+
 #include "Book.hpp"
 #include "File.hpp"
-#include "User.hpp"
 #include "Log.hpp"
 #include "Shell.hpp"
+#include "User.hpp"
 
-#include <vector>
-#include <set>
-
-namespace Shell { class Shell; }
+namespace Shell {
+class Shell;
+}
 namespace Kernel {
 class Kernel {
 private:
     friend class Shell::Shell;
     Shell::Shell *shell_;
 
-    File::FileIO FileIO_Lock_; // 防止其他FileIO析构而意外触发最终析构
+    File::FileIO FileIO_Lock_;  // 防止其他FileIO析构而意外触发最终析构
 
     Log::SystemLog system_log_;
 
@@ -24,11 +26,13 @@ private:
     User::User user_;
 
     User::User::UserInfo current_user_;
-    std::stack<std::pair<User::UserID, std::size_t> > user_stack_; // 登录栈，后一项表示选中了哪个槽位的书（0表示未选中）
-    std::multiset<User::UserID> user_set_; // 速查登录的用户UID
+    std::stack<std::pair<User::UserID, std::size_t> >
+        user_stack_;                        // 登录栈，后一项表示选中了哪个槽位的书（0表示未选中）
+    std::multiset<User::UserID> user_set_;  // 速查登录的用户UID
 
-    std::vector<std::pair<Book::ISBN, std::size_t> > book_stack_; // 被选中的书(1-based) | 每个槽位(1-based)的书被选中了几次
-    std::map<Book::ISBN, std::size_t> find_book_stack_index_; // 通过书找到对应的槽位
+    std::vector<std::pair<Book::ISBN, std::size_t> >
+        book_stack_;  // 被选中的书(1-based) | 每个槽位(1-based)的书被选中了几次
+    std::map<Book::ISBN, std::size_t> find_book_stack_index_;  // 通过书找到对应的槽位
 
     User::Privilege GetPrivilege() {
         if (user_stack_.empty()) {
@@ -38,17 +42,17 @@ private:
     }
 
 public:
-    Kernel() :
-        shell_(nullptr),
-        FileIO_Lock_(),
-        system_log_(),
-        book_(),
-        user_(),
-        current_user_(),
-        user_stack_(),
-        user_set_(),
-        book_stack_(),
-        find_book_stack_index_() {
+    Kernel()
+        : shell_(nullptr),
+          FileIO_Lock_(),
+          system_log_(),
+          book_(),
+          user_(),
+          current_user_(),
+          user_stack_(),
+          user_set_(),
+          book_stack_(),
+          find_book_stack_index_() {
         system_log_.Report<true, false, false>("[Info] Kernel launched successfully.");
         book_stack_.push_back(std::make_pair(Book::ISBN(), 0));
     }
@@ -65,10 +69,13 @@ public:
     void _su_(const User::UserID &userid);
     void _su_(const User::UserID &userid, const User::Password &password);
     void _logout_();
-    void _register_(const User::UserID &userid, const User::Password &password, const User::Username &username);
+    void _register_(const User::UserID &userid, const User::Password &password,
+                    const User::Username &username);
     void _passwd_(const User::UserID &userid, const User::Password &new_password);
-    void _passwd_(const User::UserID &userid, const User::Password &current_password, const User::Password &new_password);
-    void _useradd_(const User::UserID &userid, const User::Password &password, const User::Privilege &privilege, const User::Username &username);
+    void _passwd_(const User::UserID &userid, const User::Password &current_password,
+                  const User::Password &new_password);
+    void _useradd_(const User::UserID &userid, const User::Password &password,
+                   const User::Privilege &privilege, const User::Username &username);
     void _delete_(const User::UserID &userid);
 
     void _show_(const std::optional<Book::ISBN> &isbn,
@@ -91,4 +98,4 @@ public:
     void _report_employee_();
 };
 
-} // namespace Kernel
+}  // namespace Kernel

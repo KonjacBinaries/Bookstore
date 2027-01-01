@@ -1,13 +1,15 @@
 #pragma once
 
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "Kernel.hpp"
 
-#include <string>
-#include <vector>
-#include <utility>
-#include <optional>
-
-namespace Kernel { class Kernel; }
+namespace Kernel {
+class Kernel;
+}
 
 namespace Shell {
 
@@ -42,11 +44,9 @@ private:
     void _log_(const TokenStream &command);
     void _report_finance_(const TokenStream &command);
     void _report_employee_(const TokenStream &command);
+
 public:
-    Shell(std::istream &istr, std::ostream &ostr) :
-        kernel_(nullptr),
-        istr_(istr),
-        ostr_(ostr) {}
+    Shell(std::istream &istr, std::ostream &ostr) : kernel_(nullptr), istr_(istr), ostr_(ostr) {}
     ~Shell() = default;
 
     // 调用者需要保证Shell已经与Kernel链接
@@ -62,7 +62,7 @@ public:
         char ch;
         while (istr.get(ch)) {
             if (ch == '\r' || ch == '\n') {
-                return true; // 返回换行符
+                return true;  // 返回换行符
             }
             str.push_back(ch);
         }
@@ -84,4 +84,4 @@ public:
     }
 };
 
-} // namespace Shell
+}  // namespace Shell

@@ -1,7 +1,7 @@
-#include "Shell.hpp"
-#include "Kernel.hpp"
-
 #include <iostream>
+
+#include "Kernel.hpp"
+#include "Shell.hpp"
 
 int main() {
     Shell::Shell shell(std::cin, std::cout);

@@ -1,14 +1,18 @@
 #pragma once
 
-#include "Structure.hpp"
-
 #include <cstddef>
+#include <iostream>
 #include <optional>
 #include <vector>
-#include <iostream>
 
-namespace Kernel { class Kernel; }
-namespace Log { class SystemLog; }
+#include "Structure.hpp"
+
+namespace Kernel {
+class Kernel;
+}
+namespace Log {
+class SystemLog;
+}
 
 using Money = unsigned __int128;
 std::istream &operator>>(std::istream &istr, Money &value);
@@ -43,7 +47,7 @@ std::vector<Keyword> KeywordLexer(const Keyword &keyword);
 std::string to_string(Money money);
 std::string reserve_two_decimal(Money money);
 
-} // namespace Utils
+}  // namespace Utils
 
 class Book {
     friend Kernel::Kernel;
@@ -54,14 +58,19 @@ private:
         ISBN isbn_{};
         Bookname bookname_{};
         Author author_{};
-        Keyword keyword_{}; // 存储关键字原文
-        std::size_t price_ = 0; // 价格（单位为分）
-        std::size_t stock_ = 0; // 存货
+        Keyword keyword_{};      // 存储关键字原文
+        std::size_t price_ = 0;  // 价格（单位为分）
+        std::size_t stock_ = 0;  // 存货
 
         BookInfo() = default;
         BookInfo(const ISBN &isbn, const Bookname &bookname, const Author &author,
-                    const Keyword &keyword, std::size_t price ,std::size_t stock) :
-            isbn_(isbn), bookname_(bookname), author_(author), keyword_(keyword), price_(price), stock_(stock) {}
+                 const Keyword &keyword, std::size_t price, std::size_t stock)
+            : isbn_(isbn),
+              bookname_(bookname),
+              author_(author),
+              keyword_(keyword),
+              price_(price),
+              stock_(stock) {}
 
         BookInfo(const BookInfo &other) = default;
         BookInfo &operator=(const BookInfo &other) = default;
@@ -73,46 +82,38 @@ private:
             return pre + "." + (value < 10 ? "0" : "") + suf;
         }
         void Print(std::ostream &ostr) const {
-            ostr << isbn_ << '\t'
-                 << bookname_ << '\t'
-                 << author_ << '\t'
-                 << keyword_ << '\t'
-                 << reserve_two_decimal(price_) << '\t'
-                 << stock_ << '\n';
+            ostr << isbn_ << '\t' << bookname_ << '\t' << author_ << '\t' << keyword_ << '\t'
+                 << reserve_two_decimal(price_) << '\t' << stock_ << '\n';
         }
-    }; 
+    };
 
     struct Key {
         std::size_t trait_type_ = Trait_None;
         Trait trait_{};
-        ISBN isbn_{}; 
+        ISBN isbn_{};
 
         // 哨兵值，用于忽略isbn
         bool isbn_pos_inf_ = false;
         bool isbn_neg_inf_ = false;
 
         Key() = default;
-        Key(std::size_t trait_type,
-            const Trait &trait,
-            const ISBN &isbn) :
-            trait_type_(trait_type),
-            trait_(trait),
-            isbn_(isbn),
-            isbn_pos_inf_(false),
-            isbn_neg_inf_(false) {}
-        Key(std::size_t trait_type,
-            const Trait &trait,
-            bool isbn_pos_inf, bool isbn_neg_inf) : 
-            trait_type_(trait_type), 
-            trait_(trait),
-            isbn_pos_inf_(isbn_pos_inf),
-            isbn_neg_inf_(isbn_neg_inf) {};
+        Key(std::size_t trait_type, const Trait &trait, const ISBN &isbn)
+            : trait_type_(trait_type),
+              trait_(trait),
+              isbn_(isbn),
+              isbn_pos_inf_(false),
+              isbn_neg_inf_(false) {}
+        Key(std::size_t trait_type, const Trait &trait, bool isbn_pos_inf, bool isbn_neg_inf)
+            : trait_type_(trait_type),
+              trait_(trait),
+              isbn_pos_inf_(isbn_pos_inf),
+              isbn_neg_inf_(isbn_neg_inf) {};
 
         bool operator<(const Key &other) const {
             if (trait_type_ != other.trait_type_) {
                 return trait_type_ < other.trait_type_;
             }
-            
+
             if (trait_ != other.trait_) {
                 return trait_ < other.trait_;
             }
@@ -127,17 +128,15 @@ private:
         }
     };
 
-    Structure::Map<ISBN, BookInfo,
-                File::FileConfig::FileID::book_block,
-                File::FileConfig::FileID::book_index,
-                Structure::DefaultBlockCapacity,
-                Structure::DefaultCacheCapacity> book_;
+    Structure::Map<ISBN, BookInfo, File::FileConfig::FileID::book_block,
+                   File::FileConfig::FileID::book_index, Structure::DefaultBlockCapacity,
+                   Structure::DefaultCacheCapacity>
+        book_;
 
-    Structure::Set<Key,
-                File::FileConfig::FileID::book_trait_block,
-                File::FileConfig::FileID::book_trait_index,
-                Structure::DefaultBlockCapacity,
-                Structure::DefaultCacheCapacity> book_trait_;
+    Structure::Set<Key, File::FileConfig::FileID::book_trait_block,
+                   File::FileConfig::FileID::book_trait_index, Structure::DefaultBlockCapacity,
+                   Structure::DefaultCacheCapacity>
+        book_trait_;
 
     void Create(const ISBN &isbn);
 
@@ -157,16 +156,12 @@ public:
     void _select_(const ISBN &isbn);
 
     // 修改图书信息（返回成功与否，isbn由Kernel拉取，再传给Book层）
-    void _modify_(const ISBN &aim_isbn,
-                const std::optional<ISBN> &isbn,
-                const std::optional<Bookname> &bookname,
-                const std::optional<Author> &author,
-                const std::optional<Keyword> &keyword,
-                const std::optional<std::size_t> &price);
+    void _modify_(const ISBN &aim_isbn, const std::optional<ISBN> &isbn,
+                  const std::optional<Bookname> &bookname, const std::optional<Author> &author,
+                  const std::optional<Keyword> &keyword, const std::optional<std::size_t> &price);
 
     // 图书进货（total cost不需要向Book层汇报，isbn由Kernel拉取）
     void _import_(const ISBN &isbn, std::size_t quantity);
-
 };
 
-} // namespace Book
+}  // namespace Book

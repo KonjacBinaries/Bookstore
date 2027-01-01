@@ -1,13 +1,15 @@
 #include "Book.hpp"
 
-#include <string>
-#include <tuple>
 #include <cctype>
 #include <cstdio>
+#include <string>
+#include <tuple>
+
+#define THROW_ERROR(x) throw x
 
 namespace Kernel {
-    class Kernel;
-} // namespace Kernel
+class Kernel;
+}  // namespace Kernel
 
 std::istream &operator>>(std::istream &istr, Money &value) {
     value = 0;
@@ -68,7 +70,7 @@ std::string reserve_two_decimal(Money money) {
     return pre + "." + (money < 10 ? "0" : "") + suf;
 }
 
-} // namespace Utils
+}  // namespace Utils
 
 void Book::Create(const ISBN &isbn) {
     book_.Insert(ISBN(isbn), BookInfo(isbn, Bookname(), Author(), Keyword(), 0, 0));
@@ -77,11 +79,14 @@ void Book::Create(const ISBN &isbn) {
 // 全部输出
 void Book::_show_(std::ostream &ostr) {
     std::tuple<bool, std::ostream *> temp{false, &ostr};
-    book_.Process([]([[maybe_unused]] const ISBN &isbn, const BookInfo &bookinfo, void *arglist)->void {
-        std::tuple<bool, std::ostream *> &args = *reinterpret_cast<std::tuple<bool, std::ostream *> *>(arglist);
-        std::get<0>(args) = true;
-        bookinfo.Print(*(std::get<1>(args)));
-    }, &temp);
+    book_.Process(
+        []([[maybe_unused]] const ISBN &isbn, const BookInfo &bookinfo, void *arglist) -> void {
+            std::tuple<bool, std::ostream *> &args =
+                *reinterpret_cast<std::tuple<bool, std::ostream *> *>(arglist);
+            std::get<0>(args) = true;
+            bookinfo.Print(*(std::get<1>(args)));
+        },
+        &temp);
     if (!std::get<0>(temp)) {
         ostr << '\n';
     }
@@ -99,32 +104,30 @@ void Book::_show_(const ISBN &isbn, std::ostream &ostr) {
 // 按其他标准检索
 void Book::_show_(std::size_t trait_type, const Trait &trait, std::ostream &ostr) {
     std::tuple<bool, Book *, std::ostream *> temp{false, this, &ostr};
-    book_trait_.Process(Key(trait_type, trait, false, true),
-                        Key(trait_type, trait, true, false),
-                        [](const Key &key, void *arglist)->void {
-        std::tuple<bool, Book *, std::ostream *> &args = *reinterpret_cast<std::tuple<bool, Book *, std::ostream *> *>(arglist);
-        std::get<0>(args) = true;
-        std::get<1>(args)->book_.Get(key.isbn_).Print(*(std::get<2>(args)));
-    }, &temp);
+    book_trait_.Process(
+        Key(trait_type, trait, false, true), Key(trait_type, trait, true, false),
+        [](const Key &key, void *arglist) -> void {
+            std::tuple<bool, Book *, std::ostream *> &args =
+                *reinterpret_cast<std::tuple<bool, Book *, std::ostream *> *>(arglist);
+            std::get<0>(args) = true;
+            std::get<1>(args)->book_.Get(key.isbn_).Print(*(std::get<2>(args)));
+        },
+        &temp);
     if (!std::get<0>(temp)) {
         ostr << '\n';
     }
-}
-
-void ERR(const std::size_t &ERROR_CODE) {
-    throw ERROR_CODE;
 }
 
 Money Book::_buy_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     // 没有这本书
     if (!book_.Find(isbn, temp)) {
-        ERR(0);
-    } 
+        THROW_ERROR(0);
+    }
 
     // 无货（如果一本图书只有ISBN信息，当然也处于无货状态）
     if (temp.stock_ < quantity) {
-        ERR(1);
+        THROW_ERROR(1);
     }
 
     temp.stock_ -= quantity;
@@ -139,17 +142,15 @@ void Book::_select_(const ISBN &isbn) {
     }
 }
 
-void Book::_modify_(const ISBN &old_isbn,
-            const std::optional<ISBN> &isbn,
-            const std::optional<Bookname> &bookname,
-            const std::optional<Author> &author,
-            const std::optional<Keyword> &keyword,
-            const std::optional<std::size_t> &price) {
+void Book::_modify_(const ISBN &old_isbn, const std::optional<ISBN> &isbn,
+                    const std::optional<Bookname> &bookname, const std::optional<Author> &author,
+                    const std::optional<Keyword> &keyword,
+                    const std::optional<std::size_t> &price) {
     ISBN new_isbn = old_isbn;
     BookInfo new_info, old_info;
     // 目标图书不存在
     if (!book_.Find(old_isbn, old_info)) {
-        ERR(0);
+        THROW_ERROR(0);
     }
     new_info = old_info;
 
@@ -157,7 +158,7 @@ void Book::_modify_(const ISBN &old_isbn,
     if (isbn.has_value()) {
         // 不允许将 ISBN 改为原有的 ISBN
         if (book_.Find(isbn.value())) {
-            ERR(1);
+            THROW_ERROR(1);
         }
         new_isbn = isbn.value();
         new_info.isbn_ = new_isbn;
@@ -176,15 +177,12 @@ void Book::_modify_(const ISBN &old_isbn,
     }
 
     // 载入新信息
-    if (isbn.has_value()
-        || bookname.has_value()
-        || author.has_value()
-        || keyword.has_value()
-        || price.has_value()) { // 只要有信息变动，大表格就要更新
-        if (isbn.has_value()) { // ISBN变动
+    if (isbn.has_value() || bookname.has_value() || author.has_value() || keyword.has_value() ||
+        price.has_value()) {     // 只要有信息变动，大表格就要更新
+        if (isbn.has_value()) {  // ISBN变动
             book_.Erase(old_isbn);
             book_.Insert(new_isbn, new_info);
-        } else { // 信息变动
+        } else {  // 信息变动
             book_.Modify(new_isbn, new_info);
         }
     }
@@ -226,12 +224,12 @@ void Book::_modify_(const ISBN &old_isbn,
 void Book::_import_(const ISBN &isbn, std::size_t quantity) {
     BookInfo temp;
     if (!book_.Find(isbn, temp)) {
-        ERR(0);
+        THROW_ERROR(0);
     }
     temp.stock_ += quantity;
     if (!book_.Modify(isbn, temp)) {
-        ERR(1);
+        THROW_ERROR(1);
     }
 }
 
-}
+}  // namespace Book
