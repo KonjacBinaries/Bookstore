@@ -1,6 +1,7 @@
 #pragma once
 
 #include <set>
+#include <string>
 #include <vector>
 
 #include "Book.hpp"
@@ -41,6 +42,13 @@ private:
         return current_user_.privilege_;
     }
 
+    std::string GetUserID() const;
+    std::string GetUserInfo(const User::UserID &userid);
+    void ReportDetail(Log::EventType type, const std::string &data = "", bool staff_change = false);
+    template <bool is_normal>
+    void ReportProblem(const std::string &operation, Log::EventType problem,
+                       const std::string &data = "");
+
 public:
     Kernel()
         : shell_(nullptr),
@@ -53,11 +61,11 @@ public:
           user_set_(),
           book_stack_(),
           find_book_stack_index_() {
-        system_log_.Report<true, false, false>("[Info] Kernel launched successfully.");
+        ReportDetail(Log::EventType::Launch);
         book_stack_.push_back(std::make_pair(Book::ISBN(), 0));
     }
     ~Kernel() {
-        system_log_.Report<true, false, false>("[Info] Kernel closed successfully.");
+        ReportDetail(Log::EventType::Close);
     }
 
     // 调用者需要保证Kernel已经与Shell链接
