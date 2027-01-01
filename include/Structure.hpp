@@ -1,7 +1,5 @@
 #pragma once
 
-// #define DEBUG // 调试开关，记得关掉
-
 #include "File.hpp"
 
 #include <map>
@@ -12,11 +10,6 @@
 #include <cstddef>
 #include <algorithm>
 
-#ifdef DEBUG
-#include <iostream>
-using std::cout;
-#endif
-
 namespace Structure {
 
 constexpr std::size_t DefaultBlockCapacity = 128;
@@ -26,10 +19,6 @@ constexpr std::size_t DefaultCacheCapacity = 32;
 template <typename Block, File::FileConfig::FileID BlockFile, std::size_t CacheCapacity = DefaultCacheCapacity>
 class Cache final {
 private:
-
-#ifdef DEBUG
-public:
-#endif
 
     [[no_unique_address]] File::FileIO FileIO_;
     Block cache_slot_[CacheCapacity]{}; // 缓存池
@@ -185,10 +174,6 @@ template <typename Value,
 class Array final { // 块状数组
 private:
 
-#ifdef DEBUG
-public:
-#endif
-
     File::FileIO FileIO_;
 
     std::size_t total_data_count_ = 0; // 需要在运行时维护，最后析构时也会进行一次维护
@@ -334,10 +319,6 @@ protected:
     const double scale_factor_ = 0.85; // 防止分块、并块震荡
 private:
 
-#ifdef DEBUG
-public:
-#endif
-
     // 把恰好填满的一组index和block分开，传入的参数存储先前的数据。要求index已经被移出map。
     // 额外要求，block必须是对文件里的块的引用！！！
     // Split不会改动block，但是会申请一个新的Block
@@ -386,29 +367,6 @@ public:
         Index index_;
     };
 public:
-
-    #ifdef DEBUG
-    void Output() {
-        if (max_key_to_index_.empty()) {
-            cout << "滚木\n";
-            return;
-        }
-        std::size_t cncn = 0;
-        for (auto [max_key, index] : max_key_to_index_) {
-            ++cncn;
-            cout << "[Data Count: " << index.data_count_ << ", Block Index: " << index.block_index_ << "] : ";
-            const Block &dede = cache_.ReadBlock(index.block_index_);
-            for (std::size_t i = 0; i < index.data_count_; ++i) {
-                cout << "(" << dede[i].key_ << ", " << dede[i].value_ << ")";
-                if (i + 1 < index.data_count_) {
-                    cout << " -> ";
-                }
-            }
-            if (cncn != max_key_to_index_.size()) cout << "\n     |||\n";
-            else cout << "\n";
-        }
-    }
-    #endif
 
     Map() : FileIO_(), max_key_to_index_(), cache_() {
         if (FileIO_.isFirstRun()) {
@@ -566,10 +524,6 @@ public:
         return istr;
     }
 private:
-
-#ifdef DEBUG
-public:
-#endif
 
     unsigned char length_;
     char data_[MaxLength]{};

@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <optional>
 #include <vector>
-#include <iomanip>
 #include <iostream>
 
 namespace Kernel { class Kernel; }
