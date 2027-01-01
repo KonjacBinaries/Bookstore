@@ -23,14 +23,8 @@ std::istream &operator>>(std::istream &istr, Money &value) {
     }
     return istr;
 }
-std::ostream &operator<<(std::ostream &ostr, Money &value) {
-    if (value >= Money(10)) {
-        Money pv = value / Money(10);
-        ostr << pv;
-        value -= pv * Money(10);
-    }
-    ostr.put(value | 48);
-    return ostr;
+std::ostream &operator<<(std::ostream &ostr, Money value) {
+    return ostr << Book::Utils::to_string(value);
 }
 namespace Book {
 
