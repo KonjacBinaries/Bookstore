@@ -29,7 +29,6 @@ class User {
     friend Log::SystemLog;
 
 private:
-
     // 用户信息
     struct UserInfo {
         UserID user_id_{};

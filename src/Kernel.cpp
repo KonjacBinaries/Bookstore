@@ -1,9 +1,9 @@
 #include "Kernel.hpp"
 
 #include <cstddef>
-#include <initializer_list>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "Book.hpp"
 #include "Structure.hpp"
@@ -16,11 +16,12 @@ namespace Kernel {
 namespace {
 
 // 汇总数据要素
-std::string Details(std::initializer_list<std::string> data) {
+std::string Details(std::vector<std::string> data) {
     std::string result;
     for (auto it = data.begin(); it != data.end(); ++it) {
         if (it != data.begin()) {
-            result += '\t'; // 这里用\t切分数据。因为输入数据里的\t都会被Shell过滤掉，所以这是安全的
+            result +=
+                '\t';  // 这里用\t切分数据。因为输入数据里的\t都会被Shell过滤掉，所以这是安全的
         }
         result += *it;
     }
@@ -40,7 +41,8 @@ std::string Kernel::GetUserInfo(const User::UserID &userid) {
     return Details({userid, info.username_});
 }
 
-// 向system_log_注入信息要素。前三项固定是当前用户信息。后面可以补自己想要的内容
+// 向system_log_注入信息要素。第一项是类型，后面三项固定是当前用户信息。后面可以补自己想要的内容
+// staff_change描述是否有员工发生变动，便于维护员工是不是在职
 void Kernel::ReportDetail(Log::EventType type, const std::string &data, bool staff_change) {
     std::string username = user_stack_.empty() ? "" : std::string(current_user_.username_);
     system_log_.Report(type, GetUserID(), username, GetPrivilege(), data, staff_change);
@@ -65,10 +67,10 @@ void Kernel::_su_(const User::UserID &userid) {
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("su", Log::EventType::NoUser, GetUserInfo(userid));
+                ReportProblem<true>("su", Log::EventType::UserNotFound, GetUserInfo(userid));
                 break;
             case 1:
-                ReportProblem<true>("su", Log::EventType::LowPrivilege, GetUserInfo(userid));
+                ReportProblem<true>("su", Log::EventType::CannotSuWithoutPassword, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("su", Log::EventType::Unexpected);
@@ -82,7 +84,7 @@ void Kernel::_su_(const User::UserID &userid) {
     current_user_ = user_.user_.Get(userid);
     user_set_.insert(userid);
     user_stack_.push(std::make_pair(userid, 0));  // 刚登录时没有选书
-    ReportDetail(Log::EventType::Login);
+    ReportDetail(Log::EventType::Su);
 }
 void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
     try {
@@ -90,10 +92,10 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("su", Log::EventType::NoUser, GetUserInfo(userid));
+                ReportProblem<true>("su", Log::EventType::UserNotFound, GetUserInfo(userid));
                 break;
             case 1:
-                ReportProblem<true>("su", Log::EventType::BadPassword, GetUserInfo(userid));
+                ReportProblem<true>("su", Log::EventType::WrongPassword, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("su", Log::EventType::Unexpected);
@@ -107,11 +109,11 @@ void Kernel::_su_(const User::UserID &userid, const User::Password &password) {
     current_user_ = user_.user_.Get(userid);
     user_set_.insert(userid);
     user_stack_.push(std::make_pair(userid, 0));  // 刚登录时没有选书
-    ReportDetail(Log::EventType::Login);
+    ReportDetail(Log::EventType::Su);
 }
 void Kernel::_logout_() {
     if (user_stack_.empty()) {
-        ReportProblem<true>("logout", Log::EventType::EmptyStack);
+        ReportProblem<true>("logout", Log::EventType::UserStackIsEmpty);
         INVALID;
     }
 
@@ -139,7 +141,7 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("register", Log::EventType::DuplicateUser, GetUserInfo(userid));
+                ReportProblem<true>("register", Log::EventType::UserAlreadyExist, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("register", Log::EventType::Unexpected);
@@ -154,7 +156,7 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
 }
 void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_password) {
     if (GetPrivilege() == User::Privilege::Guest) {
-        ReportProblem<true>("passwd", Log::EventType::LoginRequired);
+        ReportProblem<true>("passwd", Log::EventType::NotAvailableForGuest);
         INVALID;
     }
 
@@ -163,10 +165,10 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_pass
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("passwd", Log::EventType::OldPasswordRequired);
+                ReportProblem<true>("passwd", Log::EventType::CannotPasswdWithoutPassword);
                 break;
             case 1:
-                ReportProblem<true>("passwd", Log::EventType::NoUser, GetUserInfo(userid));
+                ReportProblem<true>("passwd", Log::EventType::UserNotFound, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("passwd", Log::EventType::Unexpected);
@@ -187,7 +189,7 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &new_pass
 void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_password,
                       const User::Password &new_password) {
     if (GetPrivilege() == User::Privilege::Guest) {
-        ReportProblem<true>("passwd", Log::EventType::LoginRequired);
+        ReportProblem<true>("passwd", Log::EventType::NotAvailableForGuest);
         INVALID;
     }
 
@@ -196,10 +198,10 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("passwd", Log::EventType::NoUser, GetUserInfo(userid));
+                ReportProblem<true>("passwd", Log::EventType::UserNotFound, GetUserInfo(userid));
                 break;
             case 1:
-                ReportProblem<true>("passwd", Log::EventType::BadPassword, GetUserInfo(userid));
+                ReportProblem<true>("passwd", Log::EventType::WrongPassword, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("passwd", Log::EventType::Unexpected);
@@ -220,11 +222,11 @@ void Kernel::_passwd_(const User::UserID &userid, const User::Password &current_
 void Kernel::_useradd_(const User::UserID &userid, const User::Password &password,
                        const User::Privilege &privilege, const User::Username &username) {
     if (privilege == User::Privilege::Guest) {
-        ReportProblem<true>("useradd", Log::EventType::InvalidPrivilege);
+        ReportProblem<true>("useradd", Log::EventType::CannotAddGuestUser);
         INVALID;
     }
     if (std::size_t(GetPrivilege()) <= std::size_t(privilege)) {
-        ReportProblem<true>("useradd", Log::EventType::Denied);
+        ReportProblem<true>("useradd", Log::EventType::PrivilegeNotEnough);
         INVALID;
     }
 
@@ -233,7 +235,7 @@ void Kernel::_useradd_(const User::UserID &userid, const User::Password &passwor
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("useradd", Log::EventType::DuplicateUser, GetUserInfo(userid));
+                ReportProblem<true>("useradd", Log::EventType::UserAlreadyExist, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("useradd", Log::EventType::Unexpected);
@@ -251,7 +253,7 @@ void Kernel::_useradd_(const User::UserID &userid, const User::Password &passwor
 }
 void Kernel::_delete_(const User::UserID &userid) {
     if (user_set_.find(userid) != user_set_.end()) {
-        ReportProblem<true>("delete", Log::EventType::Online, GetUserInfo(userid));
+        ReportProblem<true>("delete", Log::EventType::UserNotLoggedOut, GetUserInfo(userid));
         INVALID;
     }
 
@@ -263,10 +265,10 @@ void Kernel::_delete_(const User::UserID &userid) {
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("delete", Log::EventType::Denied);
+                ReportProblem<true>("delete", Log::EventType::PrivilegeNotEnough);
                 break;
             case 1:
-                ReportProblem<true>("delete", Log::EventType::NoUser, GetUserInfo(userid));
+                ReportProblem<true>("delete", Log::EventType::UserNotFound, GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("delete", Log::EventType::Unexpected);
@@ -287,13 +289,13 @@ void Kernel::_show_(
     const std::optional<Book::Author> &author,
     const std::optional<Book::Keyword> &keyword) {  // keyword只有一个关键词由Shell检查
     if (GetPrivilege() == User::Privilege::Guest) {
-        ReportProblem<true>("show", Log::EventType::LoginRequired);
+        ReportProblem<true>("show", Log::EventType::NotAvailableForGuest);
         INVALID;
     }
     std::size_t count = bool(isbn.has_value()) + bool(bookname.has_value()) +
                         bool(author.has_value()) + bool(keyword.has_value());
     if (count > 1) {
-        ReportProblem<true>("show", Log::EventType::ManyFilters);
+        ReportProblem<true>("show", Log::EventType::TooManyFilters);
         INVALID;
     }
     if (count == 0) {
@@ -325,11 +327,11 @@ void Kernel::_show_(
 }
 void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
     if (GetPrivilege() == User::Privilege::Guest) {
-        ReportProblem<true>("buy", Log::EventType::LoginRequired);
+        ReportProblem<true>("buy", Log::EventType::NotAvailableForGuest);
         INVALID;
     }
     if (quantity == 0) {
-        ReportProblem<true>("buy", Log::EventType::BadQuantity);
+        ReportProblem<true>("buy", Log::EventType::BookQuantityCannotBeZero);
         INVALID;
     }
     Money money = 0;
@@ -338,10 +340,10 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("buy", Log::EventType::NoBook, isbn);
+                ReportProblem<true>("buy", Log::EventType::BookNotFound, isbn);
                 break;
             case 1:
-                ReportProblem<true>("buy", Log::EventType::LowStock, isbn);
+                ReportProblem<true>("buy", Log::EventType::StockIsNotEnough, isbn);
                 break;
             default:
                 ReportProblem<false>("buy", Log::EventType::Unexpected);
@@ -359,7 +361,7 @@ void Kernel::_buy_(const Book::ISBN &isbn, const std::size_t &quantity) {
 }
 void Kernel::_select_(const Book::ISBN &isbn) {
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
-        ReportProblem<true>("select", Log::EventType::Denied, isbn);
+        ReportProblem<true>("select", Log::EventType::PrivilegeNotEnough, isbn);
         INVALID;
     }
 
@@ -393,11 +395,11 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
                       const std::optional<Book::Keyword> &keyword,
                       const std::optional<std::size_t> &price) {
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
-        ReportProblem<true>("modify", Log::EventType::Denied);
+        ReportProblem<true>("modify", Log::EventType::PrivilegeNotEnough);
         INVALID;
     }
     if (user_stack_.top().second == 0) {
-        ReportProblem<true>("modify", Log::EventType::NoSelection);
+        ReportProblem<true>("modify", Log::EventType::NotSelectedAnyBook);
         INVALID;
     }
     const Book::ISBN &selected = book_stack_[user_stack_.top().second].first;
@@ -406,7 +408,7 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 1:
-                ReportProblem<true>("modify", Log::EventType::DuplicateISBN, isbn.value());
+                ReportProblem<true>("modify", Log::EventType::IsbnAlreadyExist, isbn.value());
                 break;
             default:
                 ReportProblem<false>("modify", Log::EventType::Unexpected);
@@ -435,20 +437,20 @@ void Kernel::_modify_(const std::optional<Book::ISBN> &isbn,
 void Kernel::_import_(const std::size_t &quantity,
                       const std::size_t &total_cost) {  // 特别注意，钱的单位都是分
     if (std::size_t(GetPrivilege()) < std::size_t(User::Privilege::Staff)) {
-        ReportProblem<true>("import", Log::EventType::Denied);
+        ReportProblem<true>("import", Log::EventType::PrivilegeNotEnough);
         INVALID;
     }
     if (user_stack_.top().second == 0) {
-        ReportProblem<true>("import", Log::EventType::NoSelection);
+        ReportProblem<true>("import", Log::EventType::NotSelectedAnyBook);
         INVALID;
     }
     const Book::ISBN &selected = book_stack_[user_stack_.top().second].first;
     if (quantity == 0) {
-        ReportProblem<true>("import", Log::EventType::BadQuantity);
+        ReportProblem<true>("import", Log::EventType::BookQuantityCannotBeZero);
         INVALID;
     }
     if (total_cost == 0) {
-        ReportProblem<true>("import", Log::EventType::ZeroCost);
+        ReportProblem<true>("import", Log::EventType::CostCannotBeZero);
         INVALID;
     }
 
@@ -467,7 +469,7 @@ void Kernel::_import_(const std::size_t &quantity,
 
 void Kernel::_show_finance_() {
     if (GetPrivilege() != User::Privilege::Manager) {
-        ReportProblem<true>("show finance", Log::EventType::ManagerOnly);
+        ReportProblem<true>("show finance", Log::EventType::OnlyAvailableForManager);
         INVALID;
     }
 
@@ -476,7 +478,7 @@ void Kernel::_show_finance_() {
 }
 void Kernel::_show_finance_(const std::size_t &count) {
     if (GetPrivilege() != User::Privilege::Manager) {
-        ReportProblem<true>("show finance", Log::EventType::ManagerOnly);
+        ReportProblem<true>("show finance", Log::EventType::OnlyAvailableForManager);
         INVALID;
     }
 
@@ -501,7 +503,7 @@ void Kernel::_show_finance_(const std::size_t &count) {
 }
 void Kernel::_log_() {
     if (GetPrivilege() != User::Privilege::Manager) {
-        ReportProblem<true>("log", Log::EventType::ManagerOnly);
+        ReportProblem<true>("log", Log::EventType::OnlyAvailableForManager);
         INVALID;
     }
 
@@ -510,7 +512,7 @@ void Kernel::_log_() {
 }
 void Kernel::_report_finance_() {
     if (GetPrivilege() != User::Privilege::Manager) {
-        ReportProblem<true>("report finance", Log::EventType::ManagerOnly);
+        ReportProblem<true>("report finance", Log::EventType::OnlyAvailableForManager);
         INVALID;
     }
 
@@ -519,7 +521,7 @@ void Kernel::_report_finance_() {
 }
 void Kernel::_report_employee_() {
     if (GetPrivilege() != User::Privilege::Manager) {
-        ReportProblem<true>("report employee", Log::EventType::ManagerOnly);
+        ReportProblem<true>("report employee", Log::EventType::OnlyAvailableForManager);
         INVALID;
     }
 

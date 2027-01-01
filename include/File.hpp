@@ -20,9 +20,9 @@ enum class FileID : std::size_t {
     book_trait_index,
     finance_block,
     finance_index,
-    __END__  // 编号为0-based，__END__恰好表示文件数量
+    END  // 编号为0-based，END恰好表示文件数量
 };  // 与File.cpp中的FileName维持同步
-constexpr std::size_t file_count = static_cast<std::size_t>(FileID::__END__);
+constexpr std::size_t file_count = static_cast<std::size_t>(FileID::END);
 
 constexpr const char *const FileName[] = {"user_block.bin",       "user_index.bin",
                                           "book_block.bin",       "book_index.bin",

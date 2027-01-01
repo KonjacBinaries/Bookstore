@@ -28,11 +28,14 @@ cd playground/store
 
 ```text
 su root sjtu
+useradd clerk pw 3 Alice
+su clerk
 select BOOK001
 modify -name="The_Hobbit" -author="Tolkien" -keyword="fantasy|classic" -price=39.90
 import 10 220.00
 buy BOOK001 2
 show -keyword="fantasy"
+logout
 show finance
 report finance
 report employee
@@ -51,9 +54,14 @@ Staff report has been written to <"reports/staff.log">.
 System log has been written to <"system/system.log">.
 ```
 
+- 店长创建员工 `clerk` 后，用 `su clerk` 免密切换到员工身份。`logout` 后回到店长身份，才能执行后面的财务查询与导出命令。
 - `select BOOK001` 在书号不存在时新建图书，并将它设为当前操作对象。`modify` 和 `import` 都作用于选中的书。
 - `buy BOOK001 2` 直接指定书号，输出成交总额。库存由 10 本减至 8 本。
 - `show finance` 分别列出累计收入和支出。输入 `show finance 1` 则只统计最近一笔交易。
+
+打开 `reports/finance.log`，应看到 1 笔进货和 1 笔销售。收支净额为 `79.80 − 220.00 = −140.20` 元。进货时已支付整批书款，所以这个数字不能当作售出 2 本书的利润。
+
+打开 `reports/staff.log`，应看到 Alice 在任（`Employed = Yes`）、已退出登录（`Working = No`），共完成 4 次操作（`select`、`modify`、`import`、`buy`）。查询书目不计入工作次数。
 
 可以在刚才的目录中执行以下命令，检查数据是否跨进程保留。
 
@@ -101,8 +109,12 @@ BOOK001	The_Hobbit	Tolkien	fantasy|classic	39.90	8
 | `config.ini` | 各文件的分配位置与可回收块数 |
 | `*_block.bin`、`*_index.bin` | 账户、图书、属性索引与交易流水的数据块及块目录 |
 | `*.idx` | 可复用的物理块编号 |
-| `finance.log`、`staff.log`、`system.log` | 持续追加的财务、员工和系统记录 |
-| `reports/finance.log`、`reports/staff.log`、`system/system.log` | 分别由 `report finance`、`report employee`、`log` 生成的报告副本 |
+| `finance.log`、`staff.log`、`system.log` | 按行追加的交易、员工和系统事件，字段以制表符分隔 |
+| `reports/finance.log` | `report finance` 汇总二进制交易流水，按交易顺序从 `finance.log` 补入时间和经办人 |
+| `reports/staff.log` | `report employee` 按每次任职汇总工作次数、在任状态、当前工作状态和操作明细 |
+| `system/system.log` | `log` 把系统事件转换成带有 `[Info]`、`[Warn]` 或 `[Error]` 的可读记录 |
+
+每次导出都会覆盖相应的报告文件，保留原始事件记录。导出后发生的操作要到下一次生成报告时才能看到。
 
 ## 代码导读
 

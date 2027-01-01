@@ -44,17 +44,17 @@ private:
             if (priority_it->first + 1 == least_free_priority_) {
                 --least_free_priority_;
             }
-            std::size_t block_index = priority_it->second;
-            block_index_TO_priority_.left_TO_right_.erase(block_index);
+            std::size_t evicted_block_index = priority_it->second;
+            block_index_TO_priority_.left_TO_right_.erase(evicted_block_index);
             block_index_TO_priority_.right_TO_left_.erase(priority_it);
 
-            auto slot_it = block_index_TO_slot_index_.find(block_index);
+            auto slot_it = block_index_TO_slot_index_.find(evicted_block_index);
             std::size_t slot_index = slot_it->second;
             block_index_TO_slot_index_.erase(slot_it);
 
             // 释放缓存
             if (write_mark_[slot_index]) {
-                FileIO_.Write<BlockFile>(block_index, cache_slot_[slot_index]);
+                FileIO_.Write<BlockFile>(evicted_block_index, cache_slot_[slot_index]);
             }
             free_slot_index_.push(slot_index);
             write_mark_[slot_index] = false;
