@@ -5,7 +5,7 @@
 #include <string>
 #include <tuple>
 
-#define THROW_ERROR(x) throw x
+#define THROW_ERROR(x) throw std::size_t(x)
 
 namespace Kernel {
 class Kernel;
