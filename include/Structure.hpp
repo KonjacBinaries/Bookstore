@@ -497,6 +497,10 @@ public:
         return length_;
     }
 
+    bool Empty() const {
+        return length_ == 0;
+    }
+
     char &operator[](const std::size_t index) {
         return data_[index];
     }
