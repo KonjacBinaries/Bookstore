@@ -711,6 +711,7 @@ void Kernel::_log_() {
         INVALID;
     }
 
+    system_log_.Report<true, false, false>(log("[Info] The shop manager required system logs."));
     system_log_._log_(shell_->ostr_);
 }
 void Kernel::_report_finance_() {
@@ -719,6 +720,7 @@ void Kernel::_report_finance_() {
         INVALID;
     }
 
+    system_log_.Report<true, false, false>(log("[Info] The shop manager required finance logs."));
     system_log_._report_finance_(shell_->ostr_);
 }
 void Kernel::_report_employee_() {
@@ -727,6 +729,7 @@ void Kernel::_report_employee_() {
         INVALID;
     }
 
+    system_log_.Report<true, false, false>(log("[Info] The shop manager required employee logs."));
     system_log_._report_employee_(shell_->ostr_);
 }
 
