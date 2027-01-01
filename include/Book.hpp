@@ -16,7 +16,7 @@ class SystemLog;
 
 using Money = unsigned __int128;
 std::istream &operator>>(std::istream &istr, Money &value);
-std::ostream &operator<<(std::ostream &ostr, Money &value);
+std::ostream &operator<<(std::ostream &ostr, Money value);
 namespace Book {
 
 constexpr std::size_t ISBN_MaxLength = 20;
@@ -75,15 +75,9 @@ private:
         BookInfo(const BookInfo &other) = default;
         BookInfo &operator=(const BookInfo &other) = default;
 
-        std::string reserve_two_decimal(std::size_t value) const {
-            std::string pre = std::to_string(value / (std::size_t(100)));
-            value %= (std::size_t(100));
-            std::string suf = std::to_string(value);
-            return pre + "." + (value < 10 ? "0" : "") + suf;
-        }
         void Print(std::ostream &ostr) const {
             ostr << isbn_ << '\t' << bookname_ << '\t' << author_ << '\t' << keyword_ << '\t'
-                 << reserve_two_decimal(price_) << '\t' << stock_ << '\n';
+                 << Utils::reserve_two_decimal(price_) << '\t' << stock_ << '\n';
         }
     };
 
