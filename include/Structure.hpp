@@ -27,7 +27,7 @@ private:
 
     bool write_mark_[CacheCapacity]{};  // 写标记，只读访问不打标记
     std::map<std::size_t, std::size_t>
-        block_index_TO_slot_index;  // 根据block index查找在缓存池中的下标
+        block_index_TO_slot_index_;  // 根据block index查找在缓存池中的下标
     struct Bijection {
         std::map<std::size_t, std::size_t> left_TO_right_;
         std::map<std::size_t, std::size_t> right_TO_left_;
@@ -48,9 +48,9 @@ private:
             block_index_TO_priority_.left_TO_right_.erase(block_index);
             block_index_TO_priority_.right_TO_left_.erase(priority_it);
 
-            auto slot_it = block_index_TO_slot_index.find(block_index);
+            auto slot_it = block_index_TO_slot_index_.find(block_index);
             std::size_t slot_index = slot_it->second;
-            block_index_TO_slot_index.erase(slot_it);
+            block_index_TO_slot_index_.erase(slot_it);
 
             // 释放缓存
             if (write_mark_[slot_index]) {
@@ -61,7 +61,7 @@ private:
         }  // 清理缓存
         std::size_t slot_index = free_slot_index_.top();
         free_slot_index_.pop();
-        block_index_TO_slot_index.emplace(block_index, slot_index);
+        block_index_TO_slot_index_.emplace(block_index, slot_index);
         std::size_t priority = least_free_priority_++;
         block_index_TO_priority_.Insert(block_index, priority);
 
@@ -90,7 +90,7 @@ public:
         : FileIO_(),
           least_free_priority_(0),
           free_slot_index_(),
-          block_index_TO_slot_index(),
+          block_index_TO_slot_index_(),
           block_index_TO_priority_() {
         for (std::size_t slot_index = 0; slot_index < CacheCapacity; ++slot_index) {
             free_slot_index_.push(slot_index);
@@ -99,7 +99,7 @@ public:
     }
     ~Cache() {
         // 释放缓存
-        for (auto &[block_index, slot_index] : block_index_TO_slot_index) {
+        for (auto &[block_index, slot_index] : block_index_TO_slot_index_) {
             if (write_mark_[slot_index]) {
                 FileIO_.Write<BlockFile>(block_index, cache_slot_[slot_index]);
             }
@@ -108,8 +108,8 @@ public:
 
     // 获取Block的引用（危险！可能悬垂引用！仅适用于极少数情况！）
     Block &GetBlock(std::size_t block_index, bool read_disk, bool write_disk) {
-        auto slot_it = block_index_TO_slot_index.find(block_index);
-        if (slot_it == block_index_TO_slot_index.end()) {
+        auto slot_it = block_index_TO_slot_index_.find(block_index);
+        if (slot_it == block_index_TO_slot_index_.end()) {
             return InsertToCache(block_index, read_disk, write_disk);  // 加入缓存
         }
         FlushPriority(block_index);
@@ -118,15 +118,15 @@ public:
         return cache_slot_[slot_it->second];
     }
 
-    // 获取Block的常值引用（谨防引用悬空）
+    // 获取Block的只读引用（谨防引用悬空）
     const Block &ReadBlock(std::size_t block_index) {
         return GetBlock(block_index, true, false);
     }
 
     // 写入Block
     void WriteBlock(std::size_t block_index, const Block &block) {
-        auto slot_it = block_index_TO_slot_index.find(block_index);
-        if (slot_it == block_index_TO_slot_index.end()) {
+        auto slot_it = block_index_TO_slot_index_.find(block_index);
+        if (slot_it == block_index_TO_slot_index_.end()) {
             InsertToCache(block_index, false, true) = block;
             return;
         }
@@ -150,13 +150,13 @@ public:
 
     // 释放文件中的Block，需要确保block_index存在
     void ReleaseBlock(std::size_t block_index) {
-        auto block_it = block_index_TO_slot_index.find(block_index);
-        if (block_it == block_index_TO_slot_index.end()) {
+        auto block_it = block_index_TO_slot_index_.find(block_index);
+        if (block_it == block_index_TO_slot_index_.end()) {
             FileIO_.Release<BlockFile>(block_index);
             return;  // 不在cache中。不需要额外处理
         }
         std::size_t slot_index = block_it->second;
-        block_index_TO_slot_index.erase(block_it);
+        block_index_TO_slot_index_.erase(block_it);
         free_slot_index_.push(slot_index);
         write_mark_[slot_index] = false;
         auto index_it = block_index_TO_priority_.left_TO_right_.find(block_index);
@@ -341,7 +341,7 @@ private:
     void Merge(Index &index, Block &block, Index &right_index, Block &right_block);
     // 标准化
     void Normalize();
-    // 单迭代器合并（调用时，Map必须已经处于稳定状态（不存在待写回的数据））
+    // 单迭代器合并（调用时，Map必须已经处于稳定状态（也就是说，不存在暂时移除、尚未填回的数据））
     void IteratorMerge(typename std::map<Key, Index>::iterator this_it) {
         Index index = this_it->second;
         // 向右并块

@@ -29,9 +29,6 @@ class User {
     friend Log::SystemLog;
 
 private:
-#ifdef DEBUG
-public:
-#endif
 
     // 用户信息
     struct UserInfo {
