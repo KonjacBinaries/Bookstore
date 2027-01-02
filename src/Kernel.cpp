@@ -70,7 +70,8 @@ void Kernel::_su_(const User::UserID &userid) {
                 ReportProblem<true>("su", Log::EventType::UserNotFound, GetUserInfo(userid));
                 break;
             case 1:
-                ReportProblem<true>("su", Log::EventType::CannotSuWithoutPassword, GetUserInfo(userid));
+                ReportProblem<true>("su", Log::EventType::CannotSuWithoutPassword,
+                                    GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("su", Log::EventType::Unexpected);
@@ -141,7 +142,8 @@ void Kernel::_register_(const User::UserID &userid, const User::Password &passwo
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("register", Log::EventType::UserAlreadyExist, GetUserInfo(userid));
+                ReportProblem<true>("register", Log::EventType::UserAlreadyExist,
+                                    GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("register", Log::EventType::Unexpected);
@@ -235,7 +237,8 @@ void Kernel::_useradd_(const User::UserID &userid, const User::Password &passwor
     } catch (std::size_t error_code) {
         switch (error_code) {
             case 0:
-                ReportProblem<true>("useradd", Log::EventType::UserAlreadyExist, GetUserInfo(userid));
+                ReportProblem<true>("useradd", Log::EventType::UserAlreadyExist,
+                                    GetUserInfo(userid));
                 break;
             default:
                 ReportProblem<false>("useradd", Log::EventType::Unexpected);

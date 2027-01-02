@@ -45,47 +45,47 @@ enum class EventType : std::size_t {
     None,
 
     // 事件类型
-    Buy, // [buy] 购买书籍（销售）
-    Import, // [import] 进货
-    Launch, // 系统启动
-    Close, // 系统关闭
-    Warn, // 执行遇到已知阻碍
-    Error, // 执行遇到未知错误
-    Su, // [su] 登入
-    Logout, // [logout] 登出
-    Register, // [register] 注册用户
-    UserAdd, // [useradd] 添加账户
-    Passwd, // [passwd] 修改密码
-    Delete, // [delete] 删除账户
-    Show, // [show] 查询图书
-    Select, // [select] 选中图书
-    Modify, // [modify] 更改图书信息
-    ShowFinance, // [show finance] 请求财务信息
-    ReportFinance, // [report finance] 请求财务报表
-    ReportEmployee, // [report employee] 请求员工工作日志
-    Log, // [log] 请求系统日志
+    Buy,             // [buy] 购买书籍（销售）
+    Import,          // [import] 进货
+    Launch,          // 系统启动
+    Close,           // 系统关闭
+    Warn,            // 执行遇到已知阻碍
+    Error,           // 执行遇到未知错误
+    Su,              // [su] 登入
+    Logout,          // [logout] 登出
+    Register,        // [register] 注册用户
+    UserAdd,         // [useradd] 添加账户
+    Passwd,          // [passwd] 修改密码
+    Delete,          // [delete] 删除账户
+    Show,            // [show] 查询图书
+    Select,          // [select] 选中图书
+    Modify,          // [modify] 更改图书信息
+    ShowFinance,     // [show finance] 请求财务信息
+    ReportFinance,   // [report finance] 请求财务报表
+    ReportEmployee,  // [report employee] 请求员工工作日志
+    Log,             // [log] 请求系统日志
 
     // 异常类型
-    Unexpected, // 相当于空异常类型，属于未能识别的错误
-    UserNotFound, // 用户不存在
-    CannotSuWithoutPassword, // [su] 需要给出密码（因为权限不够）
-    WrongPassword, // 密码错误
-    UserAlreadyExist, // 用户已存在
-    UserNotLoggedOut, // [delete] 用户尚未登出
-    UserStackIsEmpty, // [logout] 登录栈已经为空
-    NotAvailableForGuest, // 游客无权限进行此操作
-    CannotPasswdWithoutPassword, // [passwd] 需要给出密码（因为不是店长权限）
-    CannotAddGuestUser, // [useradd] 新账户的权限不能是Guest
-    PrivilegeNotEnough, // 权限不足
-    TooManyFilters, // [show] 传入了多于一个筛选条件
-    BookQuantityCannotBeZero, // 0本书籍
-    BookNotFound, // [buy] 图书不存在
-    StockIsNotEnough, // [buy] 存货不足
-    NotSelectedAnyBook, // 尚未选中图书
-    IsbnAlreadyExist, // [modify] ISBN已存在
-    CostCannotBeZero, // [import] 0分钱
-    OnlyAvailableForManager, // 只有店长拥有该权限
-    TooManyTrades, // [show finance] 查询的交易数量超过总数
+    Unexpected,                   // 相当于空异常类型，属于未能识别的错误
+    UserNotFound,                 // 用户不存在
+    CannotSuWithoutPassword,      // [su] 需要给出密码（因为权限不够）
+    WrongPassword,                // 密码错误
+    UserAlreadyExist,             // 用户已存在
+    UserNotLoggedOut,             // [delete] 用户尚未登出
+    UserStackIsEmpty,             // [logout] 登录栈已经为空
+    NotAvailableForGuest,         // 游客无权限进行此操作
+    CannotPasswdWithoutPassword,  // [passwd] 需要给出密码（因为不是店长权限）
+    CannotAddGuestUser,           // [useradd] 新账户的权限不能是Guest
+    PrivilegeNotEnough,           // 权限不足
+    TooManyFilters,               // [show] 传入了多于一个筛选条件
+    BookQuantityCannotBeZero,     // 0本书籍
+    BookNotFound,                 // [buy] 图书不存在
+    StockIsNotEnough,             // [buy] 存货不足
+    NotSelectedAnyBook,           // 尚未选中图书
+    IsbnAlreadyExist,             // [modify] ISBN已存在
+    CostCannotBeZero,             // [import] 0分钱
+    OnlyAvailableForManager,      // 只有店长拥有该权限
+    TooManyTrades,                // [show finance] 查询的交易数量超过总数
 
     // 兜底
     END

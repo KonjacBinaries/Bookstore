@@ -37,7 +37,7 @@ EventType ReadEventType(const std::string &text) {
     istr >> type;
     if (type <= static_cast<std::size_t>(EventType::None) ||
         type >= static_cast<std::size_t>(EventType::END)) {
-        return EventType::None; // 有效事件范围之外的无效事件
+        return EventType::None;  // 有效事件范围之外的无效事件
     }
     return static_cast<EventType>(type);
 }
@@ -70,13 +70,14 @@ bool ReadEvent(std::istream &input, Event &event) {
             // 不是事件类型
             continue;
         }
-        std::size_t priv = 0; // 权限
+        std::size_t priv = 0;  // 权限
         std::istringstream pstr(privilege);
         pstr >> priv;
         event.privilege_ = static_cast<User::Privilege>(priv);
         for (auto &detail : event.other_) {
-            detail.clear(); // 清空上次的数据
-            std::getline(istr, detail, '\t'); // 截取出的这一行可能没有这么多数据，但是不会导致任何问题
+            detail.clear();  // 清空上次的数据
+            std::getline(istr, detail,
+                         '\t');  // 截取出的这一行可能没有这么多数据，但是不会导致任何问题
         }
         event.problem_ = EventType::None;
         if (event.type_ == EventType::Warn || event.type_ == EventType::Error) {
@@ -90,7 +91,8 @@ bool ReadEvent(std::istream &input, Event &event) {
 // 拼接用户信息（UID + Username）
 std::string GetUserInfo(const std::string &userid, const User::Username &username) {
     return "\"" + userid + "\"" +
-           (username.Empty() ? "" : "(Username: " + std::string(username) + ")");  // 空username不输出
+           (username.Empty() ? ""
+                             : "(Username: " + std::string(username) + ")");  // 空username不输出
 }
 
 // 拼接操作员信息（包括权限）
@@ -136,8 +138,9 @@ std::string GetProblemInfo(const Event &event) {
         case EventType::CannotAddGuestUser:
             return "The new user cannot be a guest.";
         case EventType::PrivilegeNotEnough:
-            return data[2].empty() ? "Insufficient privilege."
-                                   : "Insufficient privilege to select the book (ISBN: " + data[2] + ").";
+            return data[2].empty()
+                       ? "Insufficient privilege."
+                       : "Insufficient privilege to select the book (ISBN: " + data[2] + ").";
         case EventType::TooManyFilters:
             return "Only one search condition is allowed.";
         case EventType::BookQuantityCannotBeZero:
@@ -172,7 +175,9 @@ std::string GetMoneyAmount(const std::string &cents) {
 
 // 拼接信息更改
 std::string GetChangeInfo(const std::string &value) {
-    return value.empty() ? "Unchanged" : ("\"" + value + "\""); // 约定新信息必须在引号里面，所以不带引号的一定是Unchanged
+    return value.empty()
+               ? "Unchanged"
+               : ("\"" + value + "\"");  // 约定新信息必须在引号里面，所以不带引号的一定是Unchanged
 }
 
 // 拼接日志信息
@@ -185,7 +190,8 @@ std::string GenerateLog(const Event &event) {
         case EventType::Close:
             return "Kernel closed successfully.";
         case EventType::Error:
-            return _operator + " failed to execute \"" + data[0] + "\". Fatal error: " + GetProblemInfo(event);
+            return _operator + " failed to execute \"" + data[0] +
+                   "\". Fatal error: " + GetProblemInfo(event);
         case EventType::Warn:
             return _operator + " failed to execute \"" + data[0] + "\". " + GetProblemInfo(event);
         case EventType::Su:
@@ -198,7 +204,8 @@ std::string GenerateLog(const Event &event) {
             return _operator + " created the account " + GetUserInfo(data[0], data[1]) +
                    " (privilege: " + data[2] + ").";
         case EventType::Passwd:
-            return _operator + " changed " + GetUserInfo(data[0], data[1]) + "'s password."; // 日志里面不记录密码
+            return _operator + " changed " + GetUserInfo(data[0], data[1]) +
+                   "'s password.";  // 日志里面不记录密码
         case EventType::Delete:
             return _operator + " deleted the account " + GetUserInfo(data[0], data[1]) + ".";
         case EventType::Show:
@@ -208,7 +215,11 @@ std::string GenerateLog(const Event &event) {
         case EventType::Select:
             return _operator + " selected (or created) the book \"" + data[0] + "\".";
         case EventType::Modify: {
-            std::string price = data[5].empty() ? "Unchanged" : (GetMoneyAmount(data[5]) + " CNY"); // 因为price本来就不可能有引号，所以没必要给新的price套引号
+            std::string price =
+                data[5].empty()
+                    ? "Unchanged"
+                    : (GetMoneyAmount(data[5]) +
+                       " CNY");  // 因为price本来就不可能有引号，所以没必要给新的price套引号
             return _operator + " changed the information of the book \"" + data[0] +
                    "\". Changes: {ISBN = " + GetChangeInfo(data[1]) +
                    ", Bookname = " + GetChangeInfo(data[2]) +
@@ -223,7 +234,7 @@ std::string GenerateLog(const Event &event) {
                    GetMoneyAmount(data[2]) + " CNY.";
         case EventType::ShowFinance:
             return _operator + (data[0].empty() ? " viewed all transactions."
-                                           : " viewed the last " + data[0] + " transactions.");
+                                                : " viewed the last " + data[0] + " transactions.");
         case EventType::ReportFinance:
             return _operator + " requested the finance report.";
         case EventType::ReportEmployee:
@@ -242,20 +253,21 @@ void SystemLog::Report(EventType type, const std::string &userid, const std::str
     // 时间里可能带空格，约定\t作为分词符
     std::string line = Utils::Format(Utils::CurrentTime()) + "\t" +
                        std::to_string(static_cast<std::size_t>(type)) + "\t" + userid + "\t" +
-                       username + "\t" + std::to_string(std::size_t(privilege)) + "\t" + data; // 拼接信息要素
-    system_log_ << line << '\n'; // 写盘
+                       username + "\t" + std::to_string(std::size_t(privilege)) + "\t" +
+                       data;      // 拼接信息要素
+    system_log_ << line << '\n';  // 写盘
     bool staff_operation = false;
     // staff_operation说的是信息是不是员工的操作
     // staff_change说的是是不是涉及员工的变动（注册、销号）
     switch (type) {
         case EventType::Buy:
-            [[fallthrough]]; // 这两项的汇报目标一致，都是财报
+            [[fallthrough]];  // 这两项的汇报目标一致，都是财报
         case EventType::Import:
             finance_log_.Report(line);
             staff_operation = true;
             break;
         case EventType::UserAdd:
-            [[fallthrough]]; // 这四项都只是标记一下员工操作即可
+            [[fallthrough]];  // 这四项都只是标记一下员工操作即可
         case EventType::Passwd:
             [[fallthrough]];
         case EventType::Select:
@@ -406,29 +418,29 @@ void SystemLog::FinanceLog::_report_finance_(std::ostream &ostr) {
 }
 void SystemLog::StaffLog::_report_employee_(std::ostream &ostr,
                                             const std::multiset<User::UserID> &user_set) {
-    staff_log_.flush(); // 落盘
-    std::ifstream input(file_staff_log_); // 读入流
-    std::ofstream output(output_staff_log_path_); // 输出流
+    staff_log_.flush();                            // 落盘
+    std::ifstream input(file_staff_log_);          // 读入流
+    std::ofstream output(output_staff_log_path_);  // 输出流
 
     struct StaffInfo {
-        std::string userid_, username_, join_, left_; // 后两个是入职时间和离职时间
-        std::size_t count_ = 0; // 统计员工操作数量
+        std::string userid_, username_, join_, left_;  // 后两个是入职时间和离职时间
+        std::size_t count_ = 0;                        // 统计员工操作数量
     };
     std::vector<StaffInfo> staff;
     std::map<std::string, std::size_t> current;  // 在任员工的下标
     Event event;
     while (ReadEvent(input, event)) {
-        if (event.privilege_ == User::Privilege::Manager) { // 员工日志出现店长操作则是员工变动
+        if (event.privilege_ == User::Privilege::Manager) {  // 员工日志出现店长操作则是员工变动
             const std::string &userid = event.other_[0];
             if (event.type_ == EventType::UserAdd) {
                 current[userid] = staff.size();
-                staff.push_back({userid, event.other_[1], event.time_, ""}); // 新员工入职
+                staff.push_back({userid, event.other_[1], event.time_, ""});  // 新员工入职
             } else if (event.type_ == EventType::Delete) {
                 staff[current[userid]].left_ = event.time_;
-                current.erase(userid); // 老员工离职
+                current.erase(userid);  // 老员工离职
             }
         } else {
-            ++staff[current[event.userid_]].count_; // 员工操作计数
+            ++staff[current[event.userid_]].count_;  // 员工操作计数
         }
     }
 
@@ -440,8 +452,9 @@ void SystemLog::StaffLog::_report_employee_(std::ostream &ostr,
            << line << '\n';
     for (std::size_t i = 0; i < staff.size(); ++i) {
         const StaffInfo &info = staff[i];
-        bool is_employed = info.left_.empty(); // 是否仍然在职
-        bool is_working = (is_employed && (user_set.count(User::UserID(info.userid_)) > 0)); // 是否正在工作
+        bool is_employed = info.left_.empty();  // 是否仍然在职
+        bool is_working =
+            (is_employed && (user_set.count(User::UserID(info.userid_)) > 0));  // 是否正在工作
         output << std::setw(8) << i + 1 << std::setw(32) << info.userid_ << std::setw(32)
                << info.username_ << std::setw(21) << info.join_ << std::setw(21)
                << (is_employed ? "-" : info.left_) << std::setw(10) << (is_employed ? "Yes" : "No")
@@ -451,13 +464,14 @@ void SystemLog::StaffLog::_report_employee_(std::ostream &ostr,
 
     // 输出详细日志
     input.clear();
-    input.seekg(0); // 重新读入
+    input.seekg(0);  // 重新读入
     current.clear();
     std::size_t number = 0;
     while (ReadEvent(input, event)) {
-        if (event.privilege_ == User::Privilege::Manager) { // 店长操作
+        if (event.privilege_ == User::Privilege::Manager) {  // 店长操作
             if (event.type_ == EventType::UserAdd) {
-                current[event.other_[0]] = ++number; // 由于读入顺序一致，这里分配的序号和上面列表中的行号一致
+                current[event.other_[0]] =
+                    ++number;  // 由于读入顺序一致，这里分配的序号和上面列表中的行号一致
             } else if (event.type_ == EventType::Delete) {
                 current.erase(event.other_[0]);
             }
@@ -476,7 +490,7 @@ void SystemLog::_log_(std::ostream &ostr) {
     output << "< System Logs >\n";
     Event event;
     while (ReadEvent(input, event)) {
-        std::string type = "[Info]"; // 日志类型
+        std::string type = "[Info]";  // 日志类型
         switch (event.type_) {
             case EventType::Warn:
                 type = "[Warn]";
